@@ -1,9 +1,16 @@
 name: Welcome First-Time Contributors
 
+# Uses `pull_request` instead of `pull_request_target`: since 2 December 2026
+# GitHub blocks `pull_request_target` by default in public repositories, which
+# made every run fail with startup_failure (0 jobs). This workflow only posts a
+# comment through the API and never checks out pull request code, so the safer
+# `pull_request` event is enough for pull requests from this repository.
+# Pull requests from forks get a read-only token and are skipped below.
+
 on:
   issues:
     types: [opened]
-  pull_request_target:
+  pull_request:
     types: [opened]
 
 permissions:
@@ -28,7 +35,11 @@ jobs:
             });
 
   welcome-pr:
-    if: github.event_name == 'pull_request_target' && (github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR' || github.event.pull_request.author_association == 'FIRST_TIMER')
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR' || github.event.pull_request.author_association == 'FIRST_TIMER')
     runs-on: ubuntu-latest
     permissions:
       issues: write
