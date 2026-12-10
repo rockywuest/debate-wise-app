@@ -97,7 +97,8 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
-    "minimatch": "^11.0.5",
-    "source-map-js@>=1.0.0 <1.2.2": "1.2.2"
+    "minimatch": "^11.0.10",
+    "source-map-js@>=1.0.0 <1.2.2": "1.2.2",
+    "cross-spawn": "^7.1.2"
   }
 }
