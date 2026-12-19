@@ -1,5 +1,15 @@
 
-import DOMPurify from 'dompurify';
+import { getPreferredLanguage, localizeText } from './i18n';
+
+const msg = (en: string, de: string) => localizeText(getPreferredLanguage(), en, de);
+
+// Arguments are stored and rendered as plain text (React escapes on output), so
+// we normalise instead of HTML-sanitising: entity-encoding here corrupted text
+// such as "Tax < 20% & growth > 3" into "&lt; ... &amp; ...".
+// eslint-disable-next-line no-control-regex -- stripping control characters is the point
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+export const normalizePlainText = (value: string): string =>
+  value.replace(/\r\n?/g, '\n').replace(CONTROL_CHARS, '').trim();
 
 export interface ValidationResult {
   isValid: boolean;
@@ -22,37 +32,34 @@ export class InputValidator {
 
     // Length validation
     if (text.length > this.MAX_ARGUMENT_LENGTH) {
-      errors.push(`Argument ist zu lang (max. ${this.MAX_ARGUMENT_LENGTH} Zeichen)`);
+      errors.push(msg(
+        `Argument is too long (max. ${this.MAX_ARGUMENT_LENGTH} characters)`,
+        `Argument ist zu lang (max. ${this.MAX_ARGUMENT_LENGTH} Zeichen)`
+      ));
     }
 
     if (text.trim().length < 10) {
-      errors.push('Argument muss mindestens 10 Zeichen enthalten');
+      errors.push(msg('Argument must contain at least 10 characters', 'Argument muss mindestens 10 Zeichen enthalten'));
     }
 
     // Content validation - block suspicious patterns
     const suspiciousPatterns = [
       /<script/i,
       /javascript:/i,
-      /on\w+\s*=/i,
+      // Inline event handler such as onload=alert(1); a bare "one = two" is fine.
+      /on[a-z]+\s*=\s*\S*\(/i,
       /data:text\/html/i,
       /vbscript:/i
     ];
 
     const hasSuspiciousContent = suspiciousPatterns.some(pattern => pattern.test(text));
     if (hasSuspiciousContent) {
-      errors.push('Text enthält nicht erlaubte Inhalte');
+      errors.push(msg('Text contains disallowed content', 'Text enthält nicht erlaubte Inhalte'));
     }
-
-    // Sanitize HTML content
-    const sanitizedValue = DOMPurify.sanitize(text, {
-      ALLOWED_TAGS: [],
-      ALLOWED_ATTR: [],
-      KEEP_CONTENT: true
-    });
 
     return {
       isValid: errors.length === 0,
-      sanitizedValue: sanitizedValue.trim(),
+      sanitizedValue: normalizePlainText(text),
       errors
     };
   }
@@ -61,21 +68,19 @@ export class InputValidator {
     const errors: string[] = [];
 
     if (title.length > this.MAX_TITLE_LENGTH) {
-      errors.push(`Titel ist zu lang (max. ${this.MAX_TITLE_LENGTH} Zeichen)`);
+      errors.push(msg(
+        `Title is too long (max. ${this.MAX_TITLE_LENGTH} characters)`,
+        `Titel ist zu lang (max. ${this.MAX_TITLE_LENGTH} Zeichen)`
+      ));
     }
 
     if (title.trim().length < 3) {
-      errors.push('Titel muss mindestens 3 Zeichen enthalten');
+      errors.push(msg('Title must contain at least 3 characters', 'Titel muss mindestens 3 Zeichen enthalten'));
     }
-
-    const sanitizedValue = DOMPurify.sanitize(title, {
-      ALLOWED_TAGS: [],
-      ALLOWED_ATTR: []
-    });
 
     return {
       isValid: errors.length === 0,
-      sanitizedValue: sanitizedValue.trim(),
+      sanitizedValue: normalizePlainText(title).replace(/\s+/g, ' '),
       errors
     };
   }
@@ -84,17 +89,20 @@ export class InputValidator {
     const errors: string[] = [];
 
     if (username.length > this.MAX_USERNAME_LENGTH) {
-      errors.push(`Benutzername ist zu lang (max. ${this.MAX_USERNAME_LENGTH} Zeichen)`);
+      errors.push(msg(
+        `Username is too long (max. ${this.MAX_USERNAME_LENGTH} characters)`,
+        `Benutzername ist zu lang (max. ${this.MAX_USERNAME_LENGTH} Zeichen)`
+      ));
     }
 
     if (username.trim().length < 2) {
-      errors.push('Benutzername muss mindestens 2 Zeichen enthalten');
+      errors.push(msg('Username must contain at least 2 characters', 'Benutzername muss mindestens 2 Zeichen enthalten'));
     }
 
     // Only allow alphanumeric characters, spaces, and basic punctuation
     const allowedPattern = /^[a-zA-Z0-9\s\-_.äöüÄÖÜß]+$/;
     if (!allowedPattern.test(username)) {
-      errors.push('Benutzername enthält nicht erlaubte Zeichen');
+      errors.push(msg('Username contains disallowed characters', 'Benutzername enthält nicht erlaubte Zeichen'));
     }
 
     return {
@@ -108,7 +116,10 @@ export class InputValidator {
     const errors: string[] = [];
 
     if (url.length > this.MAX_SOURCE_URL_LENGTH) {
-      errors.push(`URL ist zu lang (max. ${this.MAX_SOURCE_URL_LENGTH} Zeichen)`);
+      errors.push(msg(
+        `URL is too long (max. ${this.MAX_SOURCE_URL_LENGTH} characters)`,
+        `URL ist zu lang (max. ${this.MAX_SOURCE_URL_LENGTH} Zeichen)`
+      ));
     }
 
     // Basic URL validation
@@ -117,7 +128,7 @@ export class InputValidator {
       
       // Only allow http/https protocols
       if (!['http:', 'https:'].includes(urlObj.protocol)) {
-        errors.push('Nur HTTP/HTTPS URLs sind erlaubt');
+        errors.push(msg('Only HTTP/HTTPS URLs are allowed', 'Nur HTTP/HTTPS-URLs sind erlaubt'));
       }
 
       // Block localhost and private IPs in production
@@ -130,11 +141,11 @@ export class InputValidator {
           hostname.startsWith('10.') ||
           hostname.includes('0.0.0.0')
         ) {
-          errors.push('Lokale URLs sind nicht erlaubt');
+          errors.push(msg('Local URLs are not allowed', 'Lokale URLs sind nicht erlaubt'));
         }
       }
     } catch {
-      errors.push('Ungültiges URL-Format');
+      errors.push(msg('Invalid URL format', 'Ungültiges URL-Format'));
     }
 
     return {

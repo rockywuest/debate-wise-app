@@ -14,8 +14,7 @@ describe('InputValidator', () => {
     const result = InputValidator.validateAndSanitizeArgument('<script>alert(1)</script> unsafe text');
 
     expect(result.isValid).toBe(false);
-    expect(result.errors.some((message) => message.includes('nicht erlaubte Inhalte'))).toBe(true);
-    expect(result.sanitizedValue).not.toContain('<script>');
+    expect(result.errors.some((message) => message.includes('disallowed content'))).toBe(true);
   });
 
   it('rejects invalid source protocols', () => {
@@ -36,5 +35,34 @@ describe('InputValidator', () => {
     expect(first).toBe(true);
     expect(second).toBe(true);
     expect(third).toBe(false);
+  });
+});
+
+describe('InputValidator plain-text handling', () => {
+  it('keeps comparison operators and ampersands intact', () => {
+    const result = InputValidator.validateAndSanitizeArgument('Tax < 20% & growth > 3 is plausible.');
+
+    expect(result.isValid).toBe(true);
+    expect(result.sanitizedValue).toBe('Tax < 20% & growth > 3 is plausible.');
+  });
+
+  it('does not flag ordinary text that merely contains "on...="', () => {
+    const result = InputValidator.validateAndSanitizeArgument('If money = power, then everyone = equal is false.');
+
+    expect(result.isValid).toBe(true);
+  });
+
+  it('normalises line endings and strips control characters', () => {
+    const result = InputValidator.validateAndSanitizeArgument('  First line\r\nSecond\u0007 line  ');
+
+    expect(result.sanitizedValue).toBe('First line\nSecond line');
+  });
+
+  it('localises messages to German when DE is the preferred language', () => {
+    localStorage.setItem('debate-wise-language', 'de');
+    const result = InputValidator.validateAndSanitizeArgument('short');
+    localStorage.removeItem('debate-wise-language');
+
+    expect(result.errors).toContain('Argument muss mindestens 10 Zeichen enthalten');
   });
 });

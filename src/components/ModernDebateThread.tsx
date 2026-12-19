@@ -47,20 +47,12 @@ export const ModernDebateThread = ({ arguments: args, debateId, level = 0 }: Mod
           
           <ModernArgumentCard
             id={argument.id}
-            title={argument.argument_text.substring(0, 80) + (argument.argument_text.length > 80 ? '...' : '')}
             content={argument.argument_text}
             type={argument.argument_typ}
             author={argument.autor_name || text('Anonymous', 'Anonym')}
             authorUserId={argument.benutzer_id}
             createdAt={argument.erstellt_am}
             debateId={debateId}
-            childArguments={argument.children?.map(child => ({
-              id: child.id,
-              title: child.argument_text.substring(0, 50) + (child.argument_text.length > 50 ? '...' : ''),
-              content: child.argument_text,
-              type: child.argument_typ
-            }))}
-            level={level}
           />
           
           {/* Render nested children */}

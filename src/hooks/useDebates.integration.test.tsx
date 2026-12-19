@@ -1,6 +1,7 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDebates } from './useDebates';
+import { createQueryWrapper } from '@/test/queryClient';
 
 const mocks = vi.hoisted(() => {
   const fetchOrder = vi.fn();
@@ -81,7 +82,7 @@ describe('useDebates integration', () => {
       error: null
     });
 
-    const { result } = renderHook(() => useDebates());
+    const { result } = renderHook(() => useDebates(), { wrapper: createQueryWrapper() });
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
@@ -93,7 +94,7 @@ describe('useDebates integration', () => {
   });
 
   it('returns null and toasts when creating debate without authenticated user', async () => {
-    const { result } = renderHook(() => useDebates());
+    const { result } = renderHook(() => useDebates(), { wrapper: createQueryWrapper() });
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
@@ -139,7 +140,7 @@ describe('useDebates integration', () => {
       error: null
     });
 
-    const { result } = renderHook(() => useDebates());
+    const { result } = renderHook(() => useDebates(), { wrapper: createQueryWrapper() });
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);

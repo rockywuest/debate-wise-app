@@ -1,60 +1,45 @@
-
-import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from './useAuth';
 import { supabase } from '@/integrations/supabase/client';
 
-type UserRole = 'admin' | 'moderator' | 'user' | null;
+export type UserRole = 'admin' | 'moderator' | 'user';
 
+const ROLE_RANK: Record<UserRole, number> = { admin: 3, moderator: 2, user: 1 };
+
+const isUserRole = (value: unknown): value is UserRole =>
+  value === 'admin' || value === 'moderator' || value === 'user';
+
+/**
+ * The role is resolved server-side from auth.uid(); the UI only uses it to
+ * show or hide admin entry points. Authorization itself is enforced by RLS.
+ */
 export const useUserRole = () => {
-  const { user } = useAuth();
-  const [role, setRole] = useState<UserRole>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
 
-  useEffect(() => {
-    const fetchUserRole = async () => {
-      if (!user?.id) {
-        setRole(null);
-        setLoading(false);
-        return;
-      }
+  const roleQuery = useQuery({
+    queryKey: ['user-role', userId],
+    queryFn: async (): Promise<UserRole> => {
+      const { data, error } = await supabase.rpc('get_my_role');
+      if (error) throw error;
+      return isUserRole(data) ? data : 'user';
+    },
+    enabled: Boolean(userId),
+    staleTime: 5 * 60 * 1000
+  });
 
-      try {
-        const { data, error } = await supabase.rpc('get_user_role', {
-          _user_id: user.id
-        });
+  // While auth resolves, or a signed-in user's role is still in flight, the
+  // role is unknown: never report "no access" in that window.
+  const loading = authLoading || (Boolean(userId) && roleQuery.isPending && !roleQuery.isError);
+  const role: UserRole | null = userId ? (roleQuery.data ?? (roleQuery.isError ? 'user' : null)) : null;
 
-        if (error) {
-          console.error('Error fetching user role:', error);
-          setRole('user'); // Default to user role
-        } else {
-          setRole(data || 'user');
-        }
-      } catch (error) {
-        console.error('Error fetching user role:', error);
-        setRole('user'); // Default to user role
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUserRole();
-  }, [user?.id]);
-
-  const hasRole = (requiredRole: 'admin' | 'moderator' | 'user'): boolean => {
-    if (!role) return false;
-    
-    const roleHierarchy = { admin: 3, moderator: 2, user: 1 };
-    return roleHierarchy[role] >= roleHierarchy[requiredRole];
-  };
-
-  const isAdmin = () => hasRole('admin');
-  const isModerator = () => hasRole('moderator');
+  const hasRole = (requiredRole: UserRole): boolean => (role ? ROLE_RANK[role] >= ROLE_RANK[requiredRole] : false);
 
   return {
     role,
     loading,
     hasRole,
-    isAdmin,
-    isModerator
+    isAdmin: () => hasRole('admin'),
+    isModerator: () => hasRole('moderator')
   };
 };

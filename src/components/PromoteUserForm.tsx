@@ -18,7 +18,7 @@ export const PromoteUserForm = () => {
     if (!userId.trim()) {
       toast({
         title: text('Error', 'Fehler'),
-        description: text('Please enter a valid user ID.', 'Bitte geben Sie eine gultige Benutzer-ID ein.'),
+        description: text('Please enter a valid user ID.', 'Bitte geben Sie eine gültige Benutzer-ID ein.'),
         variant: 'destructive'
       });
       return;
@@ -39,13 +39,13 @@ export const PromoteUserForm = () => {
 
       toast({
         title: text('Success', 'Erfolgreich'),
-        description: text('User promoted to admin.', 'Benutzer wurde zum Admin befordert.'),
+        description: text('User promoted to admin.', 'Benutzer wurde zum Admin befördert.'),
       });
       setUserId('');
     } catch (error: unknown) {
       const description = error instanceof Error
         ? error.message
-        : text('Failed to promote user.', 'Fehler beim Befordern des Benutzers.');
+        : text('Failed to promote user.', 'Fehler beim Befördern des Benutzers.');
       console.error('Error promoting user:', error);
       toast({
         title: text('Error', 'Fehler'),
@@ -62,7 +62,7 @@ export const PromoteUserForm = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Shield className="h-5 w-5" />
-          {text('Promote user to admin', 'Benutzer zu Admin befordern')}
+          {text('Promote user to admin', 'Benutzer zu Admin befördern')}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -80,7 +80,7 @@ export const PromoteUserForm = () => {
           disabled={loading}
           className="w-full"
         >
-          {loading ? text('Promoting...', 'Beforderung lauft...') : text('Promote to admin', 'Zu Admin befordern')}
+          {loading ? text('Promoting...', 'Beförderung lauft...') : text('Promote to admin', 'Zu Admin befördern')}
         </Button>
         <p className="text-xs text-muted-foreground">
           {text('Note: You can find user IDs in the Supabase Auth Users table.', 'Hinweis: Sie finden Benutzer-IDs in der Supabase Auth Users Tabelle.')}

@@ -4,13 +4,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { useDebates } from '@/hooks/useDebates';
+import { useDebates, type Debate } from '@/hooks/useDebates';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus } from 'lucide-react';
 import { useTranslation } from '@/utils/i18n';
 
-export const CreateDebateForm = () => {
+type CreateDebateFormProps = {
+  onCreated?: (debate: Debate) => void;
+};
+
+export const CreateDebateForm = ({ onCreated }: CreateDebateFormProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [titel, setTitel] = useState('');
   const [beschreibung, setBeschreibung] = useState('');
@@ -38,13 +42,8 @@ export const CreateDebateForm = () => {
         setTitel('');
         setBeschreibung('');
         setIsOpen(false);
-        toast({
-          title: t('createDebate.successTitle'),
-          description: t('createDebate.successDescription')
-        });
+        onCreated?.(result);
       }
-    } catch (error) {
-      console.error('Error creating debate:', error);
     } finally {
       setIsSubmitting(false);
     }
@@ -70,6 +69,8 @@ export const CreateDebateForm = () => {
               value={titel}
               onChange={(e) => setTitel(e.target.value)}
               placeholder={t('createDebate.namePlaceholder')}
+              minLength={3}
+              maxLength={200}
               required
             />
           </div>
@@ -80,6 +81,7 @@ export const CreateDebateForm = () => {
               value={beschreibung}
               onChange={(e) => setBeschreibung(e.target.value)}
               placeholder={t('createDebate.descriptionPlaceholder')}
+              maxLength={2000}
               rows={3}
             />
           </div>

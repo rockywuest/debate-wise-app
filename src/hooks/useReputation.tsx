@@ -1,185 +1,141 @@
-
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocalizedText } from '@/utils/i18n';
 
-export interface ReputationTransaction {
-  id: string;
-  user_id: string;
-  points: number;
-  reason: string;
-  created_at: string;
-  related_argument_id?: string;
-  granted_by_user_id?: string;
-}
+export type RatingType = 'insightful' | 'concede_point';
 
-export interface ArgumentRating {
+export type LeaderboardEntry = {
   id: string;
-  argument_id: string;
-  rated_by_user_id: string;
-  rating_type: 'insightful' | 'concede_point';
-  created_at: string;
-}
+  username: string;
+  reputation_score: number;
+};
+
+type RateArgumentErrorCode =
+  | 'not_authenticated'
+  | 'invalid_rating_type'
+  | 'argument_not_found'
+  | 'self_rating'
+  | 'already_rated'
+  | 'rate_limited';
+
+type RateArgumentResult =
+  | { success: true; points_awarded: number }
+  | { success: false; code: RateArgumentErrorCode };
+
+export const leaderboardQueryKey = ['leaderboard'] as const;
+export const argumentRatingsQueryKey = (argumentId: string) => ['argument-ratings', argumentId] as const;
+
+export const fetchLeaderboard = async (): Promise<LeaderboardEntry[]> => {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, username, reputation_score')
+    .order('reputation_score', { ascending: false })
+    .limit(10);
+
+  if (error) throw error;
+  return data ?? [];
+};
+
+const isRateArgumentResult = (value: unknown): value is RateArgumentResult =>
+  typeof value === 'object' &&
+  value !== null &&
+  'success' in value &&
+  (value.success === true ? 'points_awarded' in value : 'code' in value);
 
 export const useReputation = () => {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const text = useLocalizedText();
 
-  const getErrorMessage = (error: unknown) => {
-    if (error instanceof Error) {
-      return error.message;
+  const describeRatingError = (code: RateArgumentErrorCode | 'unknown'): { title: string; description: string } => {
+    switch (code) {
+      case 'not_authenticated':
+        return {
+          title: text('Sign-in required', 'Anmeldung erforderlich'),
+          description: text('You must be signed in to rate.', 'Sie müssen angemeldet sein, um zu bewerten.')
+        };
+      case 'already_rated':
+        return {
+          title: text('Already rated', 'Bereits bewertet'),
+          description: text('You already submitted this rating for the argument.', 'Sie haben dieses Argument bereits so bewertet.')
+        };
+      case 'self_rating':
+        return {
+          title: text('Self-rating not allowed', 'Selbstbewertung nicht erlaubt'),
+          description: text('You cannot rate your own arguments.', 'Sie können Ihre eigenen Argumente nicht bewerten.')
+        };
+      case 'rate_limited':
+        return {
+          title: text('Slow down', 'Etwas langsamer'),
+          description: text('Too many ratings in a short time. Please try again in a few minutes.', 'Zu viele Bewertungen in kurzer Zeit. Bitte versuchen Sie es in einigen Minuten erneut.')
+        };
+      case 'argument_not_found':
+        return {
+          title: text('Argument not found', 'Argument nicht gefunden'),
+          description: text('The argument may have been removed.', 'Das Argument wurde möglicherweise entfernt.')
+        };
+      default:
+        return {
+          title: text('Failed to submit rating', 'Fehler beim Bewerten'),
+          description: text('An unexpected error occurred.', 'Ein unerwarteter Fehler ist aufgetreten.')
+        };
     }
-    return text('An unexpected error occurred.', 'Ein unerwarteter Fehler ist aufgetreten.');
   };
 
-  const updateReputation = async (
-    targetUserId: string,
-    points: number,
-    reason: string,
-    argumentId?: string,
-    grantedBy?: string
-  ) => {
+  /**
+   * Rating and the reputation award happen atomically in one RPC that derives
+   * the rater from auth.uid() (migration *_security_hardening.sql); the client
+   * never grants points.
+   */
+  const rateArgument = async (argumentId: string, ratingType: RatingType): Promise<boolean> => {
+    if (!user) {
+      toast({ ...describeRatingError('not_authenticated'), variant: 'destructive' });
+      return false;
+    }
+
+    setLoading(true);
     try {
-      setLoading(true);
-      const { error } = await supabase.rpc('update_user_reputation', {
-        target_user_id: targetUserId,
-        points,
-        reason,
-        argument_id: argumentId,
-        granted_by: grantedBy
+      const { data, error } = await supabase.rpc('rate_argument', {
+        p_argument_id: argumentId,
+        p_rating_type: ratingType
       });
 
       if (error) throw error;
+      if (!isRateArgumentResult(data)) throw new Error('Unexpected rate_argument response');
+
+      if (!('points_awarded' in data)) {
+        toast({ ...describeRatingError('code' in data ? data.code : 'unknown'), variant: 'destructive' });
+        return false;
+      }
 
       toast({
-        title: text('Reputation updated', 'Reputation aktualisiert'),
+        title: text('Rating saved', 'Bewertung gespeichert'),
         description: text(
-          `${points > 0 ? '+' : ''}${points} points for: ${reason}`,
-          `${points > 0 ? '+' : ''}${points} Punkte fur: ${reason}`
+          `The author received +${data.points_awarded} reputation points.`,
+          `Der Autor erhält +${data.points_awarded} Reputationspunkte.`
         )
       });
+      void queryClient.invalidateQueries({ queryKey: argumentRatingsQueryKey(argumentId) });
+      void queryClient.invalidateQueries({ queryKey: leaderboardQueryKey });
+      return true;
     } catch (error: unknown) {
-      console.error('Error updating reputation:', error);
-      toast({
-        title: text('Failed to update reputation', 'Fehler bei Reputation-Update'),
-        description: getErrorMessage(error),
-        variant: "destructive"
-      });
+      if (import.meta.env.DEV) {
+        console.error('Error rating argument:', error);
+      }
+      toast({ ...describeRatingError('unknown'), variant: 'destructive' });
+      return false;
     } finally {
       setLoading(false);
-    }
-  };
-
-  const rateArgument = async (argumentId: string, ratingType: 'insightful' | 'concede_point') => {
-    if (!user) {
-      toast({
-        title: text('Sign-in required', 'Anmeldung erforderlich'),
-        description: text('You must be signed in to rate.', 'Sie mussen angemeldet sein, um zu bewerten.'),
-        variant: "destructive"
-      });
-      return;
-    }
-
-    try {
-      setLoading(true);
-      
-      // Check whether the user already submitted this rating.
-      const { data: existingRating } = await supabase
-        .from('argument_ratings')
-        .select('*')
-        .eq('argument_id', argumentId)
-        .eq('rated_by_user_id', user.id)
-        .eq('rating_type', ratingType)
-        .single();
-
-      if (existingRating) {
-        toast({
-          title: text('Already rated', 'Bereits bewertet'),
-          description: text('You already submitted this rating for the argument.', 'Sie haben dieses Argument bereits so bewertet.'),
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Fetch argument details to identify the target author.
-      const { data: argument } = await supabase
-        .from('argumente')
-        .select('benutzer_id')
-        .eq('id', argumentId)
-        .single();
-
-      if (!argument) throw new Error(text('Argument not found', 'Argument nicht gefunden'));
-
-      // Prevent self-rating.
-      if (argument.benutzer_id === user.id) {
-        toast({
-          title: text('Self-rating not allowed', 'Selbstbewertung nicht erlaubt'),
-          description: text('You cannot rate your own arguments.', 'Sie konnen Ihre eigenen Argumente nicht bewerten.'),
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Create the rating.
-      const { error: ratingError } = await supabase
-        .from('argument_ratings')
-        .insert({
-          argument_id: argumentId,
-          rated_by_user_id: user.id,
-          rating_type: ratingType
-        });
-
-      if (ratingError) throw ratingError;
-
-      // Grant reputation points.
-      const points = ratingType === 'insightful' ? 5 : 20;
-      const reason = ratingType === 'insightful'
-        ? text('Argument rated as insightful', 'Argument als einsichtig bewertet')
-        : text('Conceded a point', 'Punkt zugestanden');
-      
-      await updateReputation(argument.benutzer_id, points, reason, argumentId, user.id);
-
-    } catch (error: unknown) {
-      console.error('Error rating argument:', error);
-      toast({
-        title: text('Failed to submit rating', 'Fehler beim Bewerten'),
-        description: getErrorMessage(error),
-        variant: "destructive"
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getLeaderboard = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, username, reputation_score')
-        .order('reputation_score', { ascending: false })
-        .limit(10);
-
-      if (error) throw error;
-      return data;
-    } catch (error: unknown) {
-      console.error('Error fetching leaderboard:', error);
-      toast({
-        title: text('Failed to load leaderboard', 'Fehler beim Laden der Rangliste'),
-        description: getErrorMessage(error),
-        variant: "destructive"
-      });
-      return [];
     }
   };
 
   return {
-    updateReputation,
     rateArgument,
-    getLeaderboard,
     loading
   };
 };

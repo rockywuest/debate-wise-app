@@ -1,54 +1,28 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ReputationDisplay } from './ReputationDisplay';
-import { useReputation } from '@/hooks/useReputation';
+import { fetchLeaderboard, leaderboardQueryKey } from '@/hooks/useReputation';
 import { useAuth } from '@/hooks/useAuth';
-import { useTranslation } from '@/utils/i18n';
+import { useLocalizedText } from '@/utils/i18n';
 import { Trophy, Medal, Award, Crown, TrendingUp, Brain, Users, Star } from 'lucide-react';
 
 export const EnhancedLeaderboard = () => {
-  const { getLeaderboard } = useReputation();
   const { user } = useAuth();
-  const { language } = useTranslation();
-  const [leaders, setLeaders] = useState<Array<{
-    id: string;
-    username: string;
-    reputation_score: number;
-  }>>([]);
-  const [loading, setLoading] = useState(true);
-  const isGerman = language === 'de';
-  const text = (de: string, en: string) => (isGerman ? de : en);
-
-  const fetchLeaderboard = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await getLeaderboard();
-      setLeaders(data || []);
-    } catch (error) {
-      console.error('Error fetching leaderboard:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [getLeaderboard]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadLeaderboard = async () => {
-      if (mounted) {
-        await fetchLeaderboard();
-      }
-    };
-
-    loadLeaderboard();
-
-    return () => {
-      mounted = false;
-    };
-  }, [fetchLeaderboard]);
+  const text = useLocalizedText();
+  const {
+    data: leaders = [],
+    isPending: loading,
+    isError,
+    refetch
+  } = useQuery({
+    queryKey: leaderboardQueryKey,
+    queryFn: fetchLeaderboard,
+    staleTime: 60 * 1000
+  });
 
   const getRankDisplay = (rank: number) => {
     switch (rank) {
@@ -95,11 +69,11 @@ export const EnhancedLeaderboard = () => {
   };
 
   const getReputationTitle = (score: number) => {
-    if (score >= 500) return { title: text('Wahrheits-Virtuose', 'Truth Virtuoso'), icon: <Brain className="h-5 w-5" />, color: 'text-purple-300' };
-    if (score >= 200) return { title: text('Meister-Debattierer', 'Master Debater'), icon: <Trophy className="h-5 w-5" />, color: 'text-yellow-300' };
-    if (score >= 100) return { title: text('Erfahrener Analyst', 'Experienced Analyst'), icon: <TrendingUp className="h-5 w-5" />, color: 'text-blue-300' };
-    if (score >= 50) return { title: text('Aktiver Denker', 'Active Thinker'), icon: <Users className="h-5 w-5" />, color: 'text-green-300' };
-    return { title: text('Neuer Debattierer', 'New Debater'), icon: <Star className="h-5 w-5" />, color: 'text-gray-300' };
+    if (score >= 500) return { title: text('Truth Virtuoso', 'Wahrheits-Virtuose'), icon: <Brain className="h-5 w-5" />, color: 'text-purple-300' };
+    if (score >= 200) return { title: text('Master Debater', 'Meister-Debattierer'), icon: <Trophy className="h-5 w-5" />, color: 'text-yellow-300' };
+    if (score >= 100) return { title: text('Experienced Analyst', 'Erfahrener Analyst'), icon: <TrendingUp className="h-5 w-5" />, color: 'text-blue-300' };
+    if (score >= 50) return { title: text('Active Thinker', 'Aktiver Denker'), icon: <Users className="h-5 w-5" />, color: 'text-green-300' };
+    return { title: text('New Debater', 'Neuer Debattierer'), icon: <Star className="h-5 w-5" />, color: 'text-gray-300' };
   };
 
   if (loading) {
@@ -108,13 +82,13 @@ export const EnhancedLeaderboard = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-white text-3xl">
             <Trophy className="h-8 w-8 text-yellow-500" />
-            {text('Meritokratie-Rangliste', 'Meritocracy Leaderboard')}
+            {text('Meritocracy Leaderboard', 'Meritokratie-Rangliste')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-yellow-500 mx-auto"></div>
-            <p className="mt-6 text-white text-xl">{text('Rangliste wird geladen...', 'Loading leaderboard...')}</p>
+            <p className="mt-6 text-white text-xl">{text('Loading leaderboard...', 'Rangliste wird geladen...')}</p>
           </div>
         </CardContent>
       </Card>
@@ -127,21 +101,30 @@ export const EnhancedLeaderboard = () => {
         <CardHeader className="bg-linear-to-r from-blue-600 to-purple-600 text-white rounded-t-lg">
           <CardTitle className="flex items-center gap-3 text-3xl font-bold">
             <Trophy className="h-10 w-10 text-yellow-300" />
-            {text('Meritokratie-Rangliste', 'Meritocracy Leaderboard')}
+            {text('Meritocracy Leaderboard', 'Meritokratie-Rangliste')}
           </CardTitle>
           <CardDescription className="text-blue-100 text-xl">
-            {text('Die konstruktivsten Denker unserer intellektuellen Gemeinschaft', 'The most constructive thinkers in our community')}
+            {text('The most constructive thinkers in our community', 'Die konstruktivsten Denker unserer intellektuellen Gemeinschaft')}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          {leaders.length === 0 ? (
+          {isError ? (
+            <div className="text-center py-16 space-y-4" role="alert">
+              <p className="text-xl text-white">
+                {text('The leaderboard could not be loaded.', 'Die Rangliste konnte nicht geladen werden.')}
+              </p>
+              <Button variant="secondary" onClick={() => void refetch()}>
+                {text('Try again', 'Erneut versuchen')}
+              </Button>
+            </div>
+          ) : leaders.length === 0 ? (
             <div className="text-center py-16">
               <Trophy className="h-20 w-20 text-yellow-500 mx-auto mb-6" />
               <p className="text-2xl text-white font-medium mb-4">
-                {text('Noch keine Bewertungen vorhanden.', 'No ratings available yet.')}
+                {text('No ratings available yet.', 'Noch keine Bewertungen vorhanden.')}
               </p>
               <p className="text-gray-300 text-lg">
-                {text('Starten Sie die erste Debatte und sammeln Sie Reputationspunkte!', 'Start the first debate and earn reputation points!')}
+                {text('Start the first debate and earn reputation points!', 'Starten Sie die erste Debatte und sammeln Sie Reputationspunkte!')}
               </p>
             </div>
           ) : (
@@ -150,13 +133,13 @@ export const EnhancedLeaderboard = () => {
                 <TableHeader>
                     <TableRow className="bg-fw-bg border-b-2 border-fw-border">
                       <TableHead className="text-center font-bold text-white text-lg py-4 w-32">
-                        {text('Rang', 'Rank')}
+                        {text('Rank', 'Rang')}
                       </TableHead>
                       <TableHead className="font-bold text-white text-lg py-4">
-                        {text('Denker', 'Thinker')}
+                        {text('Thinker', 'Denker')}
                       </TableHead>
                       <TableHead className="font-bold text-white text-lg py-4 min-w-48">
-                        {text('Titel', 'Title')}
+                        {text('Title', 'Titel')}
                       </TableHead>
                       <TableHead className="text-right font-bold text-white text-lg py-4 w-32">
                         {text('Reputation', 'Reputation')}
@@ -187,7 +170,7 @@ export const EnhancedLeaderboard = () => {
                                 </span>
                                 {isCurrentUser && (
                                   <Badge variant="secondary" className="bg-blue-800 text-blue-100 font-semibold text-sm px-3 py-1">
-                                    {text('Sie', 'You')}
+                                    {text('You', 'Sie')}
                                   </Badge>
                                 )}
                               </div>
@@ -208,7 +191,7 @@ export const EnhancedLeaderboard = () => {
                               {leader.reputation_score}
                             </span>
                             <span className="text-sm opacity-75">
-                              {text('Punkte', 'Points')}
+                              {text('Points', 'Punkte')}
                             </span>
                           </div>
                         </TableCell>
@@ -227,53 +210,34 @@ export const EnhancedLeaderboard = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-3 text-white text-2xl">
             <Brain className="h-7 w-7 text-blue-400" />
-            {text('So funktioniert das Meritokratie-System', 'How the meritocracy system works')}
+            {text('How the meritocracy system works', 'So funktioniert das Meritokratie-System')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-6">
             <div className="p-6 bg-green-800/30 rounded-lg border-l-4 border-green-400">
-              <h3 className="font-bold text-green-300 mb-4 text-xl">{text('Punkte für intellektuelle Tugenden:', 'Points for intellectual virtues:')}</h3>
-              <div className="space-y-3 text-green-200">
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+10</Badge>
-                  <span className="text-lg">{text('Argument mit hoher KI-Qualitätsbewertung (≥70%)', 'Argument with high AI quality score (≥70%)')}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+10</Badge>
-                  <span className="text-lg">{text('Relevante Quelle für eine Behauptung geliefert', 'Provided a relevant source for a claim')}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+25</Badge>
-                  <span className="text-lg">{text('Faire Steel-Manning-Darstellung eines Gegenarguments', 'Fair steel-man representation of a counterargument')}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+50</Badge>
-                  <span className="text-lg">{text('Eigenes Argument zurückgezogen oder Gegenargument anerkannt', 'Retracted own argument or acknowledged a counterargument')}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+1</Badge>
-                  <span className="text-lg">{text('Upvote von einem anderen Nutzer erhalten', 'Received an upvote from another user')}</span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="p-6 bg-red-800/30 rounded-lg border-l-4 border-red-400">
-              <h3 className="font-bold text-red-300 mb-4 text-xl">{text('Abzüge für logische Fehlschlüsse:', 'Deductions for logical fallacies:')}</h3>
-              <div className="space-y-3 text-red-200">
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-red-700 text-red-100 font-semibold">-5</Badge>
-                  <span className="text-lg">{text('KI erkennt logischen Fehlschluss in Ihrem Argument', 'AI detects a logical fallacy in your argument')}</span>
-                </div>
-              </div>
+              <h3 className="font-bold text-green-300 mb-4 text-xl">{text('How you earn reputation:', 'So sammeln Sie Reputation:')}</h3>
+              <ul className="space-y-3 text-green-200">
+                <li className="flex items-center gap-3">
+                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+5</Badge>
+                  <span className="text-lg">{text('Another participant marks your argument as insightful', 'Jemand bewertet Ihr Argument als einsichtig')}</span>
+                </li>
+                <li className="flex items-center gap-3">
+                  <Badge variant="secondary" className="bg-green-700 text-green-100 font-semibold">+20</Badge>
+                  <span className="text-lg">{text('Another participant concedes a point to your argument', 'Jemand gesteht Ihrem Argument einen Punkt zu')}</span>
+                </li>
+              </ul>
+              <p className="mt-4 text-sm text-green-200/80">
+                {text(
+                  'Each person can give each rating once per argument. You cannot rate your own arguments.',
+                  'Jede Person kann jede Bewertung einmal pro Argument vergeben. Eigene Argumente können nicht bewertet werden.'
+                )}
+              </p>
             </div>
 
             <div className="p-6 bg-blue-800/30 rounded-lg border-l-4 border-blue-400">
               <div className="text-blue-200 text-xl leading-relaxed">
-                <strong className="text-blue-100">{text('Ziel:', 'Goal:')}</strong> {text(
-                  'Dieses System belohnt Wahrheitsfindung und intellektuelle Ehrlichkeit, nicht Popularität. Hohe Reputation zeigt, dass Sie zur konstruktiven Debattenkultur beitragen.',
-                  'This system rewards truth-seeking and intellectual honesty, not popularity. High reputation shows you contribute to constructive debate culture.'
-                )}
+                <strong className="text-blue-100">{text('Goal:', 'Ziel:')}</strong> {text('This system rewards truth-seeking and intellectual honesty, not popularity. High reputation shows you contribute to constructive debate culture.', 'Dieses System belohnt Wahrheitsfindung und intellektuelle Ehrlichkeit, nicht Popularität. Hohe Reputation zeigt, dass Sie zur konstruktiven Debattenkultur beitragen.')}
               </div>
             </div>
           </div>

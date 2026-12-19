@@ -1,8 +1,8 @@
 
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { useReputation } from '@/hooks/useReputation';
+import { argumentRatingsQueryKey, useReputation, type RatingType } from '@/hooks/useReputation';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useLocalizedText } from '@/utils/i18n';
@@ -15,7 +15,7 @@ interface ArgumentRatingButtonsProps {
 
 interface ArgumentRating {
   rated_by_user_id: string;
-  rating_type: 'insightful' | 'concede_point';
+  rating_type: RatingType;
 }
 
 export const ArgumentRatingButtons = ({ argumentId, authorUserId }: ArgumentRatingButtonsProps) => {
@@ -24,7 +24,7 @@ export const ArgumentRatingButtons = ({ argumentId, authorUserId }: ArgumentRati
   const text = useLocalizedText();
 
   const { data: allRatings = [], refetch } = useQuery<ArgumentRating[]>({
-    queryKey: ['argument-ratings', 'reputation', argumentId],
+    queryKey: argumentRatingsQueryKey(argumentId),
     queryFn: async () => {
       const { data, error } = await supabase
         .from('argument_ratings')
@@ -48,7 +48,7 @@ export const ArgumentRatingButtons = ({ argumentId, authorUserId }: ArgumentRati
   useEffect(() => {
     if (!user) return;
 
-    const channelName = `ratings-${argumentId}-${Math.random().toString(36).slice(2, 11)}`;
+    const channelName = `ratings-${argumentId}-${crypto.randomUUID()}`;
     const channel = supabase
       .channel(channelName)
       .on(
@@ -60,18 +60,18 @@ export const ArgumentRatingButtons = ({ argumentId, authorUserId }: ArgumentRati
           filter: `argument_id=eq.${argumentId}`,
         },
         () => {
-          refetch();
+          void refetch();
         },
       );
 
     channel.subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, [argumentId, user, refetch]);
 
-  const handleRating = async (ratingType: 'insightful' | 'concede_point') => {
+  const handleRating = async (ratingType: RatingType) => {
     await rateArgument(argumentId, ratingType);
   };
 
@@ -84,23 +84,25 @@ export const ArgumentRatingButtons = ({ argumentId, authorUserId }: ArgumentRati
     <div className="flex items-center gap-2">
       <Button
         variant={hasRatedInsightful ? "default" : "outline"}
+        aria-pressed={hasRatedInsightful}
         size="sm"
         onClick={() => handleRating('insightful')}
         disabled={loading || hasRatedInsightful}
         className="gap-1"
       >
-        {hasRatedInsightful ? <CheckCircle className="h-3 w-3" /> : <Heart className="h-3 w-3" />}
+        {hasRatedInsightful ? <CheckCircle className="h-3 w-3" aria-hidden="true" /> : <Heart className="h-3 w-3" aria-hidden="true" />}
         {text('Insightful', 'Einsichtig')} ({insightfulCount})
       </Button>
 
       <Button
         variant={hasConcedePoint ? "default" : "outline"}
+        aria-pressed={hasConcedePoint}
         size="sm"
         onClick={() => handleRating('concede_point')}
         disabled={loading || hasConcedePoint}
         className="gap-1"
       >
-        {hasConcedePoint ? <CheckCircle className="h-3 w-3" /> : <Award className="h-3 w-3" />}
+        {hasConcedePoint ? <CheckCircle className="h-3 w-3" aria-hidden="true" /> : <Award className="h-3 w-3" aria-hidden="true" />}
         {text('Concede point', 'Punkt zugestehen')} ({concedePointCount})
       </Button>
     </div>

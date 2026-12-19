@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Debates from './Debates';
 import { I18nProvider } from '@/utils/i18n';
+import { createQueryWrapper } from '@/test/queryClient';
 
 const authHook = vi.hoisted(() => ({
   useAuth: vi.fn()
@@ -29,13 +30,16 @@ vi.mock('@/components/CreateDebateForm', () => ({
 }));
 
 const renderDebates = () => {
+  const QueryWrapper = createQueryWrapper();
   return render(
+    <QueryWrapper>
     <I18nProvider>
       <MemoryRouter
       >
         <Debates />
       </MemoryRouter>
     </I18nProvider>
+    </QueryWrapper>
   );
 };
 
@@ -67,7 +71,7 @@ describe('Debates integration', () => {
 
     expect(await screen.findByText('Intelligent Debates')).toBeInTheDocument();
     expect(screen.getByText('Sign In')).toBeInTheDocument();
-    expect(screen.queryByText('New Debate')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('create-debate-form')).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(supabaseMock.from).toHaveBeenCalledWith('debatten');
@@ -95,8 +99,8 @@ describe('Debates integration', () => {
     renderDebates();
 
     expect(await screen.findByText('Climate Policy')).toBeInTheDocument();
-    expect(screen.getByText('New Debate')).toBeInTheDocument();
-    expect(screen.getByText('Join Discussion')).toBeInTheDocument();
+    expect(screen.getByTestId('create-debate-form')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Climate Policy/ })).toHaveAttribute('href', '/debates/debate-1');
     expect(screen.queryByText('Sign In')).not.toBeInTheDocument();
   });
 });

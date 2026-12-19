@@ -17,7 +17,7 @@ describe("InputValidator fuzz tests", () => {
         const result = InputValidator.validateAndSanitizeArgument(`${prefix}${token}${suffix}`);
 
         expect(result.isValid).toBe(false);
-        expect(result.errors.some((message) => message.includes("nicht erlaubte Inhalte"))).toBe(true);
+        expect(result.errors.some((message) => message.includes("disallowed content"))).toBe(true);
       }),
       { numRuns: 100 },
     );

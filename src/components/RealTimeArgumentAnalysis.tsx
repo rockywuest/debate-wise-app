@@ -1,36 +1,54 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
-import { useLocalizedText } from '@/utils/i18n';
+import { useLocalizedText, useTranslation } from '@/utils/i18n';
 import { Brain, CheckCircle, XCircle, AlertTriangle, Target, Search, MessageSquare } from 'lucide-react';
 import type { ArgumentAnalysis } from '@/types/analysis';
+import {
+  MIN_ANALYZABLE_LENGTH,
+  calculateQualityScore,
+  isConcrete,
+  isEvidencePresent as isPresent,
+  isFallacyFree as isNoFallacy,
+  requestArgumentAnalysis
+} from '@/lib/argumentAnalysis';
+
+const AUTO_ANALYZE_DEBOUNCE_MS = 1500;
 
 interface RealTimeArgumentAnalysisProps {
   argumentText: string;
   debateTitle: string;
-  debateDescription: string;
+  debateDescription?: string | null;
   onAnalysisComplete?: (analysis: ArgumentAnalysis, qualityScore: number) => void;
   autoAnalyze?: boolean;
 }
 
-export const RealTimeArgumentAnalysis = ({ 
-  argumentText, 
-  debateTitle, 
+export const RealTimeArgumentAnalysis = ({
+  argumentText,
+  debateTitle,
   debateDescription,
   onAnalysisComplete,
   autoAnalyze = false
 }: RealTimeArgumentAnalysisProps) => {
   const [analysis, setAnalysis] = useState<ArgumentAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [qualityScore, setQualityScore] = useState<number>(0);
   const text = useLocalizedText();
+  const { language } = useTranslation();
 
-  const isPresent = (status: string) => status === 'Vorhanden' || status === 'Present';
-  const isConcrete = (status: string) => status === 'Konkret' || status === 'Concrete';
-  const isNoFallacy = (status: string) => status === 'Keiner' || status === 'None';
+  // Parents usually pass an inline callback. Keeping it in a ref stops a new
+  // callback identity from re-arming the auto-analysis timer (which used to
+  // call the paid LLM endpoint in an endless loop).
+  const onAnalysisCompleteRef = useRef(onAnalysisComplete);
+  useEffect(() => {
+    onAnalysisCompleteRef.current = onAnalysisComplete;
+  }, [onAnalysisComplete]);
+
+  const lastAnalyzedTextRef = useRef<string | null>(null);
+  const latestRequestRef = useRef(0);
 
   const formatStatus = (status: string) => {
     if (isPresent(status)) return text('Present', 'Vorhanden');
@@ -41,75 +59,52 @@ export const RealTimeArgumentAnalysis = ({
     return status;
   };
 
-  const calculateQualityScore = useCallback((analysisData: ArgumentAnalysis): number => {
-    let score = 0;
-    
-    // Relevance (40% weight - most important)
-    score += (analysisData.relevanz.score / 5) * 40;
-    
-    // Substantiation (25% weight)
-    score += (
-      analysisData.substantiierung.status === 'Vorhanden' ||
-      analysisData.substantiierung.status === 'Present'
-        ? 25
-        : 0
-    );
-    
-    // Specificity (20% weight)
-    score += (
-      analysisData.spezifitaet.status === 'Konkret' ||
-      analysisData.spezifitaet.status === 'Concrete'
-        ? 20
-        : 0
-    );
-    
-    // Logic (15% weight)
-    score += (
-      analysisData.fehlschluss.status === 'Keiner' ||
-      analysisData.fehlschluss.status === 'None'
-        ? 15
-        : 0
-    );
-    
-    return Math.round(score);
-  }, []);
-
   const analyzeArgument = useCallback(async () => {
-    if (!argumentText.trim() || argumentText.length < 20) return;
-    
+    const trimmed = argumentText.trim();
+    if (trimmed.length < MIN_ANALYZABLE_LENGTH || trimmed === lastAnalyzedTextRef.current) return;
+
+    const requestId = ++latestRequestRef.current;
+    lastAnalyzedTextRef.current = trimmed;
     setLoading(true);
+    setFailed(false);
+
     try {
-      const { data, error } = await supabase.functions.invoke('analyze-fallacies', {
-        body: {
-          argumentText,
-          debateContext: `${debateTitle}: ${debateDescription}`
-        }
+      const result = await requestArgumentAnalysis({
+        argumentText: trimmed,
+        debateTitle,
+        debateDescription,
+        language
       });
+      if (requestId !== latestRequestRef.current) return;
 
-      if (error) throw error;
-
-      if (data?.analysis) {
-        setAnalysis(data.analysis);
-        const score = calculateQualityScore(data.analysis);
-        setQualityScore(score);
-        onAnalysisComplete?.(data.analysis, score);
-      }
+      const score = calculateQualityScore(result);
+      setAnalysis(result);
+      setQualityScore(score);
+      onAnalysisCompleteRef.current?.(result, score);
     } catch (error) {
-      console.error('Error analyzing argument:', error);
+      if (requestId !== latestRequestRef.current) return;
+      // Allow a manual retry of the same text after a failure.
+      lastAnalyzedTextRef.current = null;
+      setFailed(true);
+      if (import.meta.env.DEV) {
+        console.error('Argument analysis failed:', error);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === latestRequestRef.current) {
+        setLoading(false);
+      }
     }
-  }, [argumentText, debateDescription, debateTitle, onAnalysisComplete, calculateQualityScore]);
+  }, [argumentText, debateDescription, debateTitle, language]);
 
   useEffect(() => {
-    if (autoAnalyze && argumentText.length >= 20) {
-      const debounceTimer = setTimeout(() => {
-        analyzeArgument();
-      }, 1500);
-      
-      return () => clearTimeout(debounceTimer);
-    }
-  }, [analyzeArgument, argumentText.length, autoAnalyze]);
+    if (!autoAnalyze || argumentText.trim().length < MIN_ANALYZABLE_LENGTH) return;
+
+    const debounceTimer = setTimeout(() => {
+      void analyzeArgument();
+    }, AUTO_ANALYZE_DEBOUNCE_MS);
+
+    return () => clearTimeout(debounceTimer);
+  }, [analyzeArgument, argumentText, autoAnalyze]);
 
   const getQualityColor = (score: number) => {
     if (score >= 80) return 'text-green-600 bg-green-50 border-green-200';
@@ -119,10 +114,10 @@ export const RealTimeArgumentAnalysis = ({
   };
 
   const getQualityMessage = (score: number) => {
-    if (score >= 80) return text('Excellent argument quality', 'Ausgezeichnete Argumentqualitat');
-    if (score >= 60) return text('Solid argument quality', 'Solide Argumentqualitat');
+    if (score >= 80) return text('Excellent argument quality', 'Ausgezeichnete Argumentqualität');
+    if (score >= 60) return text('Solid argument quality', 'Solide Argumentqualität');
     if (score >= 40) return text('Needs improvement', 'Verbesserungsbedarf');
-    return text('Argument needs revision', 'Argument benotigt Uberarbeitung');
+    return text('Argument needs revision', 'Argument benötigt Überarbeitung');
   };
 
   const getStatusIcon = (status: string, isLogic: boolean = false) => {
@@ -136,22 +131,23 @@ export const RealTimeArgumentAnalysis = ({
 
   if (!analysis && !autoAnalyze) {
     return (
-      <Button 
-        onClick={analyzeArgument} 
-        disabled={loading || argumentText.length < 20}
+      <Button
+        type="button"
+        onClick={() => void analyzeArgument()}
+        disabled={loading || argumentText.trim().length < MIN_ANALYZABLE_LENGTH}
         variant="outline" 
         size="sm"
         className="gap-2"
       >
         <Brain className="h-4 w-4" />
-        {loading ? text('Analyzing...', 'Analysiere...') : text('Check argument quality', 'Argumentqualitat prufen')}
+        {loading ? text('Analyzing...', 'Analysiere...') : text('Check argument quality', 'Argumentqualität prüfen')}
       </Button>
     );
   }
 
   if (loading) {
     return (
-      <Card className="border-blue-200 bg-blue-50/30">
+      <Card className="border-blue-200 bg-blue-50/30" role="status">
         <CardContent className="p-4">
           <div className="flex items-center gap-2">
             <Brain className="h-4 w-4 text-blue-600 animate-pulse" />
@@ -162,7 +158,22 @@ export const RealTimeArgumentAnalysis = ({
     );
   }
 
-  if (!analysis) return null;
+  if (!analysis) {
+    if (!failed) return null;
+    return (
+      <Card className="border-yellow-200 bg-yellow-50/40" role="alert">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex items-center gap-2 text-sm text-yellow-800">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            {text('The AI analysis is unavailable right now.', 'Die KI-Analyse ist gerade nicht verfügbar.')}
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => void analyzeArgument()}>
+            {text('Try again', 'Erneut versuchen')}
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className={`border-2 ${getQualityColor(qualityScore)}`}>
@@ -174,7 +185,7 @@ export const RealTimeArgumentAnalysis = ({
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className={`font-bold ${getQualityColor(qualityScore)}`}>
-              {qualityScore}% {text('quality', 'Qualitat')}
+              {qualityScore}% {text('quality', 'Qualität')}
             </Badge>
             <span className="text-xs font-medium">{getQualityMessage(qualityScore)}</span>
           </div>
@@ -233,13 +244,13 @@ export const RealTimeArgumentAnalysis = ({
           <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="h-4 w-4 text-yellow-600" />
-              <span className="text-sm font-medium text-yellow-800">{text('Improvement suggestions:', 'Verbesserungsvorschlage:')}</span>
+              <span className="text-sm font-medium text-yellow-800">{text('Improvement suggestions:', 'Verbesserungsvorschläge:')}</span>
             </div>
             <ul className="text-xs text-yellow-700 space-y-1">
               {analysis.relevanz.score < 3 && <li>{text('• Connect your argument more directly to the debate topic.', '• Stellen Sie eine direktere Verbindung zum Debattenthema her.')}</li>}
-              {!isPresent(analysis.substantiierung.status) && <li>{text('• Support your claims with evidence or examples.', '• Unterstutzen Sie Ihre Behauptungen mit Beweisen oder Beispielen.')}</li>}
+              {!isPresent(analysis.substantiierung.status) && <li>{text('• Support your claims with evidence or examples.', '• Unterstützen Sie Ihre Behauptungen mit Beweisen oder Beispielen.')}</li>}
               {!isConcrete(analysis.spezifitaet.status) && <li>{text('• Make your argument more concrete and specific.', '• Formulieren Sie Ihr Argument konkreter und spezifischer.')}</li>}
-              {!isNoFallacy(analysis.fehlschluss.status) && <li>{text('• Recheck the logical structure of your argument.', '• Uberprufen Sie die logische Struktur Ihres Arguments.')}</li>}
+              {!isNoFallacy(analysis.fehlschluss.status) && <li>{text('• Recheck the logical structure of your argument.', '• Überprüfen Sie die logische Struktur Ihres Arguments.')}</li>}
             </ul>
           </div>
         )}

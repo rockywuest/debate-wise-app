@@ -22,12 +22,12 @@ export const MandatoryOnboarding = () => {
           <p className="text-center text-lg">
             {text(
               'This is not a typical discussion platform. Here, the ',
-              'Dies ist keine gewohnliche Diskussionsplattform. Hier zahlt die '
+              'Dies ist keine gewöhnliche Diskussionsplattform. Hier zahlt die '
             )}
-            <strong>{text('quality', 'Qualitat')}</strong>
+            <strong>{text('quality', 'Qualität')}</strong>
             {text(
               ' of your arguments matters, not their popularity.',
-              ' Ihrer Argumente, nicht deren Popularitat.'
+              ' Ihrer Argumente, nicht deren Popularität.'
             )}
           </p>
           <div className="bg-blue-50 p-4 rounded-lg">
@@ -70,7 +70,7 @@ export const MandatoryOnboarding = () => {
             <Card className="bg-purple-50">
               <CardContent className="p-3">
                 <h5 className="font-semibold text-sm">{text('Logic', 'Logik')}</h5>
-                <p className="text-xs">{text('Free of fallacies', 'Frei von Fehlschlussen')}</p>
+                <p className="text-xs">{text('Free of fallacies', 'Frei von Fehlschlüssen')}</p>
               </CardContent>
             </Card>
           </div>
@@ -78,38 +78,36 @@ export const MandatoryOnboarding = () => {
       )
     },
     {
-      title: text('Reputation for intellectual virtues', 'Reputationssystem fur intellektuelle Tugenden'),
+      title: text('Reputation for intellectual virtues', 'Reputationssystem für intellektuelle Tugenden'),
       icon: <Award className="h-8 w-8 text-purple-600" />,
       content: (
         <div className="space-y-4">
           <p>
             {text('Reputation is earned through ', 'Reputation wird durch ')}
             <strong>{text('intellectual honesty', 'intellektuelle Ehrlichkeit')}</strong>
-            {text(', not popularity:', ', nicht durch Popularitat:')}
+            {text(', not popularity:', ', nicht durch Popularität:')}
           </p>
           <div className="space-y-2">
             <div className="flex items-center justify-between p-2 bg-green-50 rounded">
-              <span className="text-sm">{text('🤝 Concede a point', '🤝 Einen Punkt zugestehen')}</span>
-              <Badge className="bg-green-100 text-green-800">{text('+50 points', '+50 Punkte')}</Badge>
+              <span className="text-sm">{text('🤝 Someone concedes a point to your argument', '🤝 Jemand gesteht Ihrem Argument einen Punkt zu')}</span>
+              <Badge className="bg-green-100 text-green-800">{text('+20 points', '+20 Punkte')}</Badge>
             </div>
             <div className="flex items-center justify-between p-2 bg-blue-50 rounded">
-              <span className="text-sm">{text('⚖️ Fairly represent a counterargument', '⚖️ Gegenargument fair darstellen')}</span>
-              <Badge className="bg-blue-100 text-blue-800">{text('+30 points', '+30 Punkte')}</Badge>
-            </div>
-            <div className="flex items-center justify-between p-2 bg-yellow-50 rounded">
-              <span className="text-sm">{text('🎯 High-quality argument', '🎯 Hochwertiges Argument')}</span>
-              <Badge className="bg-yellow-100 text-yellow-800">{text('+20 points', '+20 Punkte')}</Badge>
-            </div>
-            <div className="flex items-center justify-between p-2 bg-orange-50 rounded">
-              <span className="text-sm">{text('📚 Provide sources', '📚 Quellen bereitstellen')}</span>
-              <Badge className="bg-orange-100 text-orange-800">{text('+10 points', '+10 Punkte')}</Badge>
+              <span className="text-sm">{text('💡 Someone marks your argument as insightful', '💡 Jemand bewertet Ihr Argument als einsichtig')}</span>
+              <Badge className="bg-blue-100 text-blue-800">{text('+5 points', '+5 Punkte')}</Badge>
             </div>
           </div>
+          <p className="text-sm text-muted-foreground">
+            {text(
+              'Conceding a point to someone else is the most valuable thing you can give in a debate.',
+              'Einem anderen einen Punkt zuzugestehen ist das Wertvollste, was Sie in einer Debatte geben können.'
+            )}
+          </p>
         </div>
       )
     },
     {
-      title: text('Rules for constructive debate', 'Diskursregeln fur konstruktive Debatten'),
+      title: text('Rules for constructive debate', 'Diskursregeln für konstruktive Debatten'),
       icon: <Users className="h-8 w-8 text-red-600" />,
       content: (
         <div className="space-y-4">
@@ -121,7 +119,7 @@ export const MandatoryOnboarding = () => {
                 <p className="text-xs text-muted-foreground">
                   {text(
                     'Represent counterarguments in their strongest form before refuting them.',
-                    'Stellen Sie Gegenargumente in ihrer starksten Form dar, bevor Sie sie widerlegen.'
+                    'Stellen Sie Gegenargumente in ihrer stärksten Form dar, bevor Sie sie widerlegen.'
                   )}
                 </p>
               </div>
@@ -133,7 +131,7 @@ export const MandatoryOnboarding = () => {
                 <p className="text-xs text-muted-foreground">
                   {text(
                     'Support claims with sources, data, or concrete examples.',
-                    'Unterstutzen Sie Behauptungen mit Quellen, Daten oder konkreten Beispielen.'
+                    'Unterstützen Sie Behauptungen mit Quellen, Daten oder konkreten Beispielen.'
                   )}
                 </p>
               </div>
@@ -145,7 +143,7 @@ export const MandatoryOnboarding = () => {
                 <p className="text-xs text-muted-foreground">
                   {text(
                     'Acknowledge when an argument convinced you. That is a strength.',
-                    'Gestehen Sie zu, wenn ein Argument Sie uberzeugt. Das ist eine Starke.'
+                    'Gestehen Sie zu, wenn ein Argument Sie überzeugt. Das ist eine Stärke.'
                   )}
                 </p>
               </div>
@@ -203,7 +201,7 @@ export const MandatoryOnboarding = () => {
           <div className="flex gap-3">
             {currentStep > 0 && (
               <Button variant="outline" onClick={handlePrevious}>
-                {text('Back', 'Zuruck')}
+                {text('Back', 'Zurück')}
               </Button>
             )}
             <Button onClick={handleNext} className="gap-2">

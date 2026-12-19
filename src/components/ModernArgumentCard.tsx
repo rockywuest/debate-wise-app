@@ -1,45 +1,33 @@
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArgumentQualityAnalysis } from './ArgumentQualityAnalysis';
 import { CreateArgumentForm } from './CreateArgumentForm';
 import { ArgumentRatingButtons } from './ArgumentRatingButtons';
-import { ChildArgumentsPreview } from './ChildArgumentsPreview';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { formatLocalizedDate, useLocalizedText, useTranslation } from '@/utils/i18n';
 import { ThumbsUp, ThumbsDown, MessageSquare, MoreHorizontal, Reply, Brain, User, Calendar } from 'lucide-react';
 
 interface ModernArgumentCardProps {
   id: string;
-  title: string;
   content: string;
   type: 'pro' | 'contra' | 'neutral';
   author?: string;
   authorUserId: string;
   createdAt: string;
   debateId: string;
-  childArguments?: Array<{
-    id: string;
-    title: string;
-    content: string;
-    type: 'pro' | 'contra' | 'neutral';
-  }>;
-  level?: number;
 }
 
 export const ModernArgumentCard = ({
   id,
-  title,
   content,
   type,
   author,
   authorUserId,
   createdAt,
-  debateId,
-  childArguments = [],
-  level = 0
+  debateId
 }: ModernArgumentCardProps) => {
   const [showReplyForm, setShowReplyForm] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
@@ -82,76 +70,61 @@ export const ModernArgumentCard = ({
       <Card className={`argument-card border-l-4 ${typeConfig.borderColor}`}>
         <CardContent className="p-6">
           {/* Header */}
-          <div className="flex items-start gap-4 mb-4">
-            <div className={`p-2 rounded-full ${typeConfig.iconBg} shrink-0`}>
+          <div className="flex items-center gap-4 mb-4">
+            <div className={`p-2 rounded-full ${typeConfig.iconBg} shrink-0`} aria-hidden="true">
               {typeConfig.icon}
             </div>
             
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-semibold text-lg leading-tight text-balance">{title}</h3>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge className={typeConfig.badgeColor}>
-                    {typeConfig.badge}
-                  </Badge>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => setShowAnalysis(!showAnalysis)}>
-                        <Brain className="h-4 w-4 mr-2" />
-                        {text('AI analysis', 'KI-Analyse')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowReplyForm(!showReplyForm)}>
-                        <Reply className="h-4 w-4 mr-2" />
-                        {text('Reply', 'Antworten')}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+            <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <span className="flex items-center gap-1 font-medium text-foreground">
+                  <User className="h-3 w-3" aria-hidden="true" />
+                  {author}
+                </span>
+                <time dateTime={createdAt} className="flex items-center gap-1">
+                  <Calendar className="h-3 w-3" aria-hidden="true" />
+                  {formatLocalizedDate(createdAt, language)}
+                </time>
               </div>
-              
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <User className="h-3 w-3" />
-                  <span>{author}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Calendar className="h-3 w-3" />
-                  <span>{formatLocalizedDate(createdAt, language)}</span>
-                </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Badge className={typeConfig.badgeColor}>
+                  {typeConfig.badge}
+                </Badge>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                      aria-label={text('More actions', 'Weitere Aktionen')}
+                    >
+                      <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => setShowAnalysis(!showAnalysis)}>
+                      <Brain className="h-4 w-4 mr-2" aria-hidden="true" />
+                      {text('AI analysis', 'KI-Analyse')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setShowReplyForm(!showReplyForm)}>
+                      <Reply className="h-4 w-4 mr-2" aria-hidden="true" />
+                      {text('Reply', 'Antworten')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
           </div>
 
           {/* Content */}
           <div className="argument-content mb-6">
-            <p className="text-base leading-relaxed">{content}</p>
+            <p className="text-base leading-relaxed whitespace-pre-line">{content}</p>
           </div>
 
           {/* KI Analysis */}
           {showAnalysis && (
             <div className="mb-6 p-4 bg-muted/50 rounded-lg border">
-              <ArgumentQualityAnalysis 
-                argumentText={content} 
-                debateTitle={title}
-                debateDescription=""
-              />
-            </div>
-          )}
-
-          {/* Child Arguments Preview */}
-          {childArguments.length > 0 && (
-            <div className="mb-6">
-              <ChildArgumentsPreview 
-                childArguments={childArguments}
-                onViewAll={() => {
-                  console.log('Show all child arguments for:', id);
-                }}
-              />
+              <ArgumentQualityAnalysis argumentId={id} argumentText={content} />
             </div>
           )}
 

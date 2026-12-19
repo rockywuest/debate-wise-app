@@ -1,10 +1,9 @@
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { useArguments } from '@/hooks/useArguments';
+import { useCreateArgument, type ArgumentTyp } from '@/hooks/useCreateArgument';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -26,13 +25,12 @@ export const CreateArgumentForm = ({
 }: CreateArgumentFormProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [argumentText, setArgumentText] = useState('');
-  const [argumentTyp, setArgumentTyp] = useState<'These' | 'Pro' | 'Contra'>('Pro');
-  const [autorName, setAutorName] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const { createArgument } = useArguments(debateId);
+  const [argumentTyp, setArgumentTyp] = useState<ArgumentTyp>('Pro');
+  const { createArgument, creating: isSubmitting } = useCreateArgument(debateId);
+  const fieldId = useId();
   const { toast } = useToast();
   const text = useLocalizedText();
-  const resolvedButtonText = buttonText ?? text('Add argument', 'Neues Argument hinzufugen');
+  const resolvedButtonText = buttonText ?? text('Add argument', 'Neues Argument hinzufügen');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,24 +44,15 @@ export const CreateArgumentForm = ({
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const result = await createArgument(
-        argumentText.trim(),
-        argumentTyp,
-        parentId,
-        autorName.trim() || undefined
-      );
-      if (result) {
-        setArgumentText('');
-        setArgumentTyp('Pro');
-        setAutorName('');
-        setIsOpen(false);
-      }
-    } catch (error) {
-      console.error('Error creating argument:', error);
-    } finally {
-      setIsSubmitting(false);
+    const created = await createArgument(argumentText, argumentTyp, parentId);
+    if (created) {
+      setArgumentText('');
+      setArgumentTyp('Pro');
+      setIsOpen(false);
+      toast({
+        title: text('Reply added', 'Antwort hinzugefügt'),
+        description: text('Your reply was published.', 'Ihre Antwort wurde veröffentlicht.')
+      });
     }
   };
 
@@ -78,14 +67,14 @@ export const CreateArgumentForm = ({
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>
-            {parentId ? text('Add reply', 'Antwort hinzufugen') : text('Create new argument', 'Neues Argument erstellen')}
+            {parentId ? text('Add reply', 'Antwort hinzufügen') : text('Create new argument', 'Neues Argument erstellen')}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="argumentTyp">{text('Argument type', 'Argumenttyp')}</Label>
-            <Select value={argumentTyp} onValueChange={(value: 'These' | 'Pro' | 'Contra') => setArgumentTyp(value)}>
-              <SelectTrigger>
+            <Label htmlFor={`${fieldId}-type`}>{text('Argument type', 'Argumenttyp')}</Label>
+            <Select value={argumentTyp} onValueChange={(value: ArgumentTyp) => setArgumentTyp(value)}>
+              <SelectTrigger id={`${fieldId}-type`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -96,23 +85,15 @@ export const CreateArgumentForm = ({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="argumentText">{text('Argument *', 'Argument *')}</Label>
+            <Label htmlFor={`${fieldId}-text`}>{text('Argument *', 'Argument *')}</Label>
             <Textarea
-              id="argumentText"
+              id={`${fieldId}-text`}
+              maxLength={2000}
               value={argumentText}
               onChange={(e) => setArgumentText(e.target.value)}
               placeholder={text('Enter your argument...', 'Geben Sie Ihr Argument ein...')}
               rows={4}
               required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="autorName">{text('Author (optional)', 'Autor (optional)')}</Label>
-            <Input
-              id="autorName"
-              value={autorName}
-              onChange={(e) => setAutorName(e.target.value)}
-              placeholder={text('Your name...', 'Ihr Name...')}
             />
           </div>
           <div className="flex justify-end gap-3">
@@ -125,7 +106,7 @@ export const CreateArgumentForm = ({
               {text('Cancel', 'Abbrechen')}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? text('Creating...', 'Erstelle...') : text('Add argument', 'Argument hinzufugen')}
+              {isSubmitting ? text('Creating...', 'Erstelle...') : text('Add argument', 'Argument hinzufügen')}
             </Button>
           </div>
         </form>

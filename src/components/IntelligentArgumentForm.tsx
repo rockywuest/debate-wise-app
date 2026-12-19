@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -7,11 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { useSecureArguments } from '@/hooks/useSecureArguments';
+import { useCreateArgument } from '@/hooks/useCreateArgument';
 import { RealTimeArgumentAnalysis } from './RealTimeArgumentAnalysis';
 import { useLocalizedText } from '@/utils/i18n';
 import { Brain, CheckCircle, AlertTriangle, Target } from 'lucide-react';
 import type { ArgumentAnalysis } from '@/types/analysis';
+import { useDebateContext } from '@/hooks/useDebateContext';
+import { MIN_ANALYZABLE_LENGTH } from '@/lib/argumentAnalysis';
 
 interface IntelligentArgumentFormProps {
   debateId: string;
@@ -22,19 +24,17 @@ interface IntelligentArgumentFormProps {
 export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: IntelligentArgumentFormProps) => {
   const [argumentText, setArgumentText] = useState('');
   const [argumentType, setArgumentType] = useState<'Pro' | 'Contra'>('Pro');
-  const [analysis, setAnalysis] = useState<ArgumentAnalysis | null>(null);
   const [qualityScore, setQualityScore] = useState<number>(0);
-  const [showAnalysis, setShowAnalysis] = useState(false);
   const { user } = useAuth();
-  const { createArgument, creating } = useSecureArguments(debateId);
+  const { createArgument, creating } = useCreateArgument(debateId);
   const { toast } = useToast();
   const text = useLocalizedText();
+  const debate = useDebateContext();
+  const textareaId = useId();
 
-  const handleAnalysisComplete = (analysisData: ArgumentAnalysis, score: number) => {
-    setAnalysis(analysisData);
+  const handleAnalysisComplete = useCallback((_analysis: ArgumentAnalysis, score: number) => {
     setQualityScore(score);
-    setShowAnalysis(true);
-  };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +51,7 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
     if (argumentText.length < 20) {
       toast({
         title: text('Argument too short', 'Argument zu kurz'),
-        description: text('Please expand your argument (at least 20 characters).', 'Bitte formulieren Sie Ihr Argument ausfuhrlicher (mindestens 20 Zeichen).'),
+        description: text('Please expand your argument (at least 20 characters).', 'Bitte formulieren Sie Ihr Argument ausführlicher (mindestens 20 Zeichen).'),
         variant: "destructive"
       });
       return;
@@ -60,8 +60,8 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
     // Quality gate: Don't allow submission of very poor arguments
     if (qualityScore > 0 && qualityScore < 30) {
       toast({
-        title: text('Argument quality too low', 'Argumentqualitat zu niedrig'),
-        description: text('Please revise your argument based on the AI suggestions before submitting.', 'Bitte uberarbeiten Sie Ihr Argument basierend auf den KI-Vorschlagen, bevor Sie es einreichen.'),
+        title: text('Argument quality too low', 'Argumentqualität zu niedrig'),
+        description: text('Please revise your argument based on the AI suggestions before submitting.', 'Bitte überarbeiten Sie Ihr Argument basierend auf den KI-Vorschlagen, bevor Sie es einreichen.'),
         variant: "destructive"
       });
       return;
@@ -71,17 +71,15 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
     
     if (result) {
       setArgumentText('');
-      setAnalysis(null);
       setQualityScore(0);
-      setShowAnalysis(false);
       onSuccess?.();
       
       const qualityMessage = qualityScore >= 70 ? 
-        text('Your high-quality argument was added!', 'Ihr hochwertiges Argument wurde hinzugefugt!') : 
-        text('Your argument was added and will be analyzed.', 'Ihr Argument wurde hinzugefugt und wird analysiert.');
+        text('Your high-quality argument was added!', 'Ihr hochwertiges Argument wurde hinzugefügt!') : 
+        text('Your argument was added and will be analyzed.', 'Ihr Argument wurde hinzugefügt und wird analysiert.');
       
       toast({
-        title: text('Argument added', 'Argument hinzugefugt'),
+        title: text('Argument added', 'Argument hinzugefügt'),
         description: qualityMessage,
       });
     }
@@ -90,7 +88,7 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
   const getSubmitButtonState = () => {
     if (creating) return { disabled: true, text: text('Creating...', 'Wird erstellt...'), variant: 'default' as const };
     if (argumentText.length < 20) return { disabled: true, text: text('At least 20 characters', 'Mindestens 20 Zeichen'), variant: 'outline' as const };
-    if (qualityScore > 0 && qualityScore < 30) return { disabled: true, text: text('Quality too low', 'Qualitat zu niedrig'), variant: 'destructive' as const };
+    if (qualityScore > 0 && qualityScore < 30) return { disabled: true, text: text('Quality too low', 'Qualität zu niedrig'), variant: 'destructive' as const };
     if (qualityScore >= 70) return { disabled: false, text: text('✅ Submit high-quality argument', '✅ Hochwertiges Argument einreichen'), variant: 'default' as const };
     if (qualityScore >= 30) return { disabled: false, text: text('Submit argument', 'Argument einreichen'), variant: 'default' as const };
     return { disabled: false, text: text('Submit argument', 'Argument einreichen'), variant: 'default' as const };
@@ -119,11 +117,11 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
             <span>{text('Intelligent argument creation', 'Intelligente Argumenterstellung')}</span>
           </div>
           <Badge variant="secondary" className="text-xs">
-            {text('AI-assisted', 'KI-unterstutzt')}
+            {text('AI-assisted', 'KI-unterstützt')}
           </Badge>
         </CardTitle>
         <div className="text-sm text-muted-foreground">
-          {text('Your arguments are analyzed in real time for quality and relevance.', 'Ihre Argumente werden in Echtzeit auf Qualitat und Relevanz analysiert.')}
+          {text('Your arguments are analyzed in real time for quality and relevance.', 'Ihre Argumente werden in Echtzeit auf Qualität und Relevanz analysiert.')}
         </div>
       </CardHeader>
       <CardContent>
@@ -132,6 +130,7 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
             <Button
               type="button"
               variant={argumentType === 'Pro' ? 'default' : 'outline'}
+              aria-pressed={argumentType === 'Pro'}
               size="sm"
               onClick={() => setArgumentType('Pro')}
               className="flex-1"
@@ -141,6 +140,7 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
             <Button
               type="button"
               variant={argumentType === 'Contra' ? 'default' : 'outline'}
+              aria-pressed={argumentType === 'Contra'}
               size="sm"
               onClick={() => setArgumentType('Contra')}
               className="flex-1"
@@ -149,10 +149,14 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
             </Button>
           </div>
           
+          <label htmlFor={textareaId} className="sr-only">
+            {text('Your argument', 'Ihr Argument')}
+          </label>
           <Textarea
+            id={textareaId}
             value={argumentText}
             onChange={(e) => setArgumentText(e.target.value)}
-            placeholder={text('Formulate your argument in detail and support it with evidence...', 'Formulieren Sie Ihr Argument ausfuhrlich und substantiiert...')}
+            placeholder={text('Formulate your argument in detail and support it with evidence...', 'Formulieren Sie Ihr Argument ausführlich und substantiiert...')}
             className="min-h-[120px]"
             maxLength={2000}
           />
@@ -162,16 +166,16 @@ export const IntelligentArgumentForm = ({ debateId, parentId, onSuccess }: Intel
             {qualityScore > 0 && (
               <div className="flex items-center gap-1">
                 <Target className="h-3 w-3" />
-                <span>{text('Quality', 'Qualitat')}: {qualityScore}%</span>
+                <span>{text('Quality', 'Qualität')}: {qualityScore}%</span>
               </div>
             )}
           </div>
 
-          {argumentText.length >= 20 && (
+          {argumentText.trim().length >= MIN_ANALYZABLE_LENGTH && debate && (
             <RealTimeArgumentAnalysis
               argumentText={argumentText}
-              debateTitle={text('Current debate', 'Aktuelle Debatte')}
-              debateDescription=""
+              debateTitle={debate.title}
+              debateDescription={debate.description}
               onAnalysisComplete={handleAnalysisComplete}
               autoAnalyze={true}
             />

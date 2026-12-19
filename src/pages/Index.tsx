@@ -4,7 +4,7 @@ import { useDebates } from '@/hooks/useDebates';
 import { Button } from '@/components/ui/button';
 import { CreateDebateForm } from '@/components/CreateDebateForm';
 import { TrendingDebates } from '@/components/TrendingDebates';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MessageSquare, Users, Clock, Trophy, TrendingUp, Award, Star, Brain } from 'lucide-react';
@@ -15,6 +15,7 @@ const Index = () => {
   const { debates, loading: debatesLoading } = useDebates();
   const { t, language } = useTranslation();
   const text = useLocalizedText();
+  const navigate = useNavigate();
 
   if (authLoading) {
     return (
@@ -42,19 +43,19 @@ const Index = () => {
                   {t('index.hello')}
                 </p>
                 <div className="flex gap-4 justify-center flex-wrap">
-                  <CreateDebateForm />
-                  <Link to="/debates">
-                    <Button variant="outline" size="lg" className="gap-2">
+                  <CreateDebateForm onCreated={(debate) => navigate(`/debates/${debate.id}`)} />
+                  <Button variant="outline" size="lg" className="gap-2" asChild>
+                    <Link to="/debates">
                       <MessageSquare className="h-5 w-5" />
                       {t('index.viewAllDebates')}
-                    </Button>
-                  </Link>
-                  <Link to="/leaderboard">
-                    <Button variant="outline" size="lg" className="gap-2">
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="lg" className="gap-2" asChild>
+                    <Link to="/leaderboard">
                       <Trophy className="h-5 w-5" />
                       {t('index.viewLeaderboard')}
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               </div>
 
@@ -110,7 +111,7 @@ const Index = () => {
                       {text('AI analysis', 'KI-Analyse')}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                      {text('Every argument is analyzed for quality and logic', 'Jedes Argument wird auf Qualitat und Logik analysiert')}
+                      {text('Every argument is analyzed for quality and logic', 'Jedes Argument wird auf Qualität und Logik analysiert')}
                     </p>
                   </div>
                   <div className="text-center">
@@ -136,11 +137,11 @@ const Index = () => {
                     </p>
                   </div>
                 </div>
-                <Link to="/auth">
-                  <Button size="lg" className="bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700">
+                <Button size="lg" className="bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700" asChild>
+                  <Link to="/auth">
                     {t('index.getStarted')}
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             </div>
           )}
@@ -151,12 +152,12 @@ const Index = () => {
             {/* Latest Debates Preview */}
             <div className="flex justify-between items-center">
               <h2 className="text-3xl font-bold">{t('index.latestDebates')}</h2>
-              <Link to="/debates">
-                <Button variant="outline" className="gap-2">
+              <Button variant="outline" className="gap-2" asChild>
+                <Link to="/debates">
                   <TrendingUp className="h-4 w-4" />
                   {t('index.viewAll')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
 
             {debatesLoading ? (
@@ -171,7 +172,7 @@ const Index = () => {
                   <h3 className="text-xl font-semibold mb-4">
                     {t('index.noDebatesYet')}
                   </h3>
-                  <CreateDebateForm />
+                  <CreateDebateForm onCreated={(debate) => navigate(`/debates/${debate.id}`)} />
                 </CardContent>
               </Card>
             ) : (
@@ -188,11 +189,11 @@ const Index = () => {
                             </CardDescription>
                           )}
                         </div>
-                        <Link to={`/debates/${debate.id}`}>
-                          <Button className="bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white">
+                        <Button className="bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white" asChild>
+                          <Link to={`/debates/${debate.id}`}>
                             {t('index.participate')}
-                          </Button>
-                        </Link>
+                          </Link>
+                        </Button>
                       </div>
                     </CardHeader>
                     <CardContent>

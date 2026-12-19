@@ -1,34 +1,34 @@
-
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
-import { Brain, ThumbsUp, ThumbsDown, AlertCircle, CheckCircle, XCircle, Star } from 'lucide-react';
-import { useLocalizedText } from '@/utils/i18n';
+import { Brain, ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, XCircle, Star } from 'lucide-react';
+import { useLocalizedText, useTranslation } from '@/utils/i18n';
+import { useAnalytics } from '@/hooks/useAnalytics';
+import { useDebateContext } from '@/hooks/useDebateContext';
 import type { ArgumentAnalysis } from '@/types/analysis';
+import {
+  calculateQualityScore,
+  isConcrete,
+  isEvidencePresent as isPresent,
+  isFallacyFree as isNoFallacy,
+  requestArgumentAnalysis
+} from '@/lib/argumentAnalysis';
 
 interface ArgumentQualityAnalysisProps {
+  argumentId: string;
   argumentText: string;
-  debateTitle: string;
-  debateDescription: string;
-  onAnalysisComplete?: (analysis: ArgumentAnalysis) => void;
 }
 
-export const ArgumentQualityAnalysis = ({ 
-  argumentText, 
-  debateTitle, 
-  debateDescription,
-  onAnalysisComplete 
-}: ArgumentQualityAnalysisProps) => {
+export const ArgumentQualityAnalysis = ({ argumentId, argumentText }: ArgumentQualityAnalysisProps) => {
   const [analysis, setAnalysis] = useState<ArgumentAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [userFeedback, setUserFeedback] = useState<'helpful' | 'not_helpful' | null>(null);
   const text = useLocalizedText();
-
-  const isPresent = (status: string) => status === 'Vorhanden' || status === 'Present';
-  const isConcrete = (status: string) => status === 'Konkret' || status === 'Concrete';
-  const isNoFallacy = (status: string) => status === 'Keiner' || status === 'None';
+  const { language } = useTranslation();
+  const debate = useDebateContext();
+  const { trackArgumentQuality, trackInteraction } = useAnalytics();
 
   const formatStatus = (status: string) => {
     if (isPresent(status)) return text('Present', 'Vorhanden');
@@ -41,32 +41,30 @@ export const ArgumentQualityAnalysis = ({
 
   const analyzeArgument = async () => {
     setLoading(true);
+    setFailed(false);
     try {
-      const { data, error } = await supabase.functions.invoke('analyze-fallacies', {
-        body: {
-          argumentText,
-          debateContext: `${debateTitle}: ${debateDescription}`
-        }
+      const result = await requestArgumentAnalysis({
+        argumentText,
+        debateTitle: debate?.title ?? '',
+        debateDescription: debate?.description,
+        language
       });
-
-      if (error) throw error;
-
-      if (data?.analysis) {
-        setAnalysis(data.analysis);
-        onAnalysisComplete?.(data.analysis);
-      }
+      setAnalysis(result);
+      trackArgumentQuality(argumentId, calculateQualityScore(result));
     } catch (error) {
-      console.error('Error analyzing argument:', error);
+      setFailed(true);
+      if (import.meta.env.DEV) {
+        console.error('Argument analysis failed:', error);
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const submitFeedback = async (feedback: 'helpful' | 'not_helpful') => {
+  // Feedback stays on this device (local analytics store); there is no server-side sink yet.
+  const submitFeedback = (feedback: 'helpful' | 'not_helpful') => {
     setUserFeedback(feedback);
-    
-    // TODO: Persist analysis feedback.
-    console.log('User feedback:', feedback, 'for analysis:', analysis);
+    trackInteraction('analysis_feedback', { argument_id: argumentId, feedback });
   };
 
   const getRelevanzColor = (score: number) => {
@@ -99,8 +97,9 @@ export const ArgumentQualityAnalysis = ({
   return (
     <div className="space-y-3">
       {!analysis && (
-        <Button 
-          onClick={analyzeArgument} 
+        <Button
+          type="button"
+          onClick={() => void analyzeArgument()}
           disabled={loading}
           variant="outline" 
           size="sm"
@@ -109,6 +108,13 @@ export const ArgumentQualityAnalysis = ({
           <Brain className="h-4 w-4" />
           {loading ? text('Analyzing...', 'Analysiere...') : text('Start AI quality analysis', 'KI-Qualitatsanalyse starten')}
         </Button>
+      )}
+
+      {failed && !analysis && (
+        <p className="flex items-center gap-2 text-sm text-yellow-800" role="alert">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          {text('The AI analysis is unavailable right now. Please try again later.', 'Die KI-Analyse ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.')}
+        </p>
       )}
 
       {analysis && (
@@ -180,7 +186,10 @@ export const ArgumentQualityAnalysis = ({
                 <span className="text-xs text-muted-foreground">{text('Was this analysis helpful?', 'War diese Analyse hilfreich?')}</span>
                 <div className="flex gap-1">
                   <Button
+                    type="button"
                     variant={userFeedback === 'helpful' ? 'default' : 'outline'}
+                    aria-pressed={userFeedback === 'helpful'}
+                    aria-label={text('Helpful', 'Hilfreich')}
                     size="sm"
                     onClick={() => submitFeedback('helpful')}
                     className="h-6 w-6 p-0"
@@ -188,7 +197,10 @@ export const ArgumentQualityAnalysis = ({
                     <ThumbsUp className="h-3 w-3" />
                   </Button>
                   <Button
+                    type="button"
                     variant={userFeedback === 'not_helpful' ? 'default' : 'outline'}
+                    aria-pressed={userFeedback === 'not_helpful'}
+                    aria-label={text('Not helpful', 'Nicht hilfreich')}
                     size="sm"
                     onClick={() => submitFeedback('not_helpful')}
                     className="h-6 w-6 p-0"
