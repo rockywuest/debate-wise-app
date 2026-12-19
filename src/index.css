@@ -20,17 +20,6 @@
      Fokus-Ringe (Tastaturbedienung) sähen sonst anders aus.
    - space-x/y: v4 setzt margin auf :not(:last-child) statt Geschwister-Selektor;
      mit leeren/versteckten Kindern verschieben sich sonst Abstände. */
-/* v3-Kompatibilität: v3-Preflight ließ Eingabefelder mit Browser-Standard-
-   Hintergrund (Field), v4-Preflight setzt sie transparent. Da bg-background
-   mangels Farb-Token in der Config nicht greift (Altlast), sonst sichtbar. */
-@layer base {
-  input:where(:not([type='button'], [type='reset'], [type='submit'])),
-  textarea,
-  select {
-    background-color: Field;
-  }
-}
-
 @theme {
   --default-ring-color: rgb(59 130 246 / 0.5);
 }
@@ -72,7 +61,6 @@
   --color-fw-subtext: #b0b0b0;
   --color-fw-border: #404040;
 
-  --color-accent: #e91e63;
   --color-accent-alt: #ff9800;
 
   --radius-lg: 12px;
@@ -83,6 +71,32 @@
   --shadow-button: 0 2px 8px 0 rgba(233, 30, 99, 0.3);
 
   --animate-pulse-brand: pulse-brand 2s infinite;
+}
+
+/* Maps the shadcn/ui design tokens (HSL channels in :root / .dark below) to
+   Tailwind color utilities. Without this, bg-primary, text-muted-foreground,
+   border-input etc. generate no CSS at all. `inline` keeps the var() reference
+   so .dark overrides apply at runtime. */
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
 }
 
 /*
