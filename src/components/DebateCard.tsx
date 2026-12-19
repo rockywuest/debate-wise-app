@@ -201,11 +201,11 @@ export const DebateCard = ({
             <span>{t.lastActive}: {formatRelativeTime(metadata.lastActivity)}</span>
           </div>
           
-          <Link to={`/debates/${id}`}>
-            <Button className="bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white">
+          <Button className="bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white" asChild>
+            <Link to={`/debates/${id}`}>
               {t.participate}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </CardContent>
     </Card>

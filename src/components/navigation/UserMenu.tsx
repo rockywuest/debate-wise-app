@@ -17,14 +17,11 @@ export const UserMenu = ({ user, signOut, language }: UserMenuProps) => {
 
   if (!user) {
     return (
-      <Link to="/auth">
-        <Button 
-          size="default"
-          className="font-semibold text-lg"
-        >
+      <Button size="default" className="font-semibold text-lg" asChild>
+        <Link to="/auth">
           {isGerman ? 'Anmelden' : 'Sign In'}
-        </Button>
-      </Link>
+        </Link>
+      </Button>
     );
   }
 

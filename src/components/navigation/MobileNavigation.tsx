@@ -3,7 +3,7 @@ import React from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { MessageSquare, LogOut, User as UserIcon, Globe, Menu } from 'lucide-react';
 import { getNavItems } from './NavigationItems';
 import { useUserRole } from '@/hooks/useUserRole';
@@ -37,8 +37,13 @@ export const MobileNavigation = ({
     <div className="md:hidden">
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="default" className="text-white">
-            <Menu className="h-6 w-6" />
+          <Button
+            variant="ghost"
+            size="default"
+            className="text-white hover:text-white hover:bg-fw-border/50"
+            aria-label={isGerman ? 'Menü öffnen' : 'Open menu'}
+          >
+            <Menu className="h-6 w-6" aria-hidden="true" />
           </Button>
         </SheetTrigger>
         <SheetContent side="right" className="w-80 bg-fw-panel border-fw-border">
@@ -46,7 +51,8 @@ export const MobileNavigation = ({
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center space-x-3">
                 <MessageSquare className="h-6 w-6 text-fw-accent" />
-                <span className="font-bold text-white text-xl">debate wise</span>
+                <SheetTitle className="font-bold text-white text-xl">DebateWise</SheetTitle>
+                <SheetDescription className="sr-only">{isGerman ? 'Hauptnavigation' : 'Main navigation'}</SheetDescription>
               </div>
               <Button 
                 variant="ghost" 
@@ -76,24 +82,21 @@ export const MobileNavigation = ({
                   {navItems.map((item) => {
                     const Icon = item.icon;
                     return (
-                      <Link 
-                        key={item.path} 
-                        to={item.path}
-                        onClick={closeSheet}
-                        className="block"
+                      <Button
+                        key={item.path}
+                        asChild
+                        variant={isActive(item.path) ? 'default' : 'ghost'}
+                        className={`w-full justify-start gap-4 h-14 text-lg font-semibold ${
+                          isActive(item.path)
+                            ? 'bg-fw-accent text-white'
+                            : 'text-white hover:bg-fw-border/50 hover:text-white'
+                        }`}
                       >
-                        <Button 
-                          variant={isActive(item.path) ? 'default' : 'ghost'} 
-                          className={`w-full justify-start gap-4 h-14 text-lg font-semibold ${
-                            isActive(item.path) 
-                              ? 'bg-fw-accent text-white' 
-                              : 'text-white hover:bg-fw-border/50'
-                          }`}
-                        >
-                          <Icon className="h-6 w-6" />
+                        <Link to={item.path} onClick={closeSheet} aria-current={isActive(item.path) ? 'page' : undefined}>
+                          <Icon className="h-6 w-6" aria-hidden="true" />
                           {item.label}
-                        </Button>
-                      </Link>
+                        </Link>
+                      </Button>
                     );
                   })}
                   
@@ -112,11 +115,11 @@ export const MobileNavigation = ({
                   </div>
                 </>
               ) : (
-                <Link to="/auth" onClick={closeSheet}>
-                  <Button className="w-full h-14 text-lg font-semibold">
+                <Button className="w-full h-14 text-lg font-semibold" asChild>
+                  <Link to="/auth" onClick={closeSheet}>
                     {isGerman ? 'Anmelden' : 'Sign In'}
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               )}
             </div>
           </div>

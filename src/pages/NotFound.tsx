@@ -22,18 +22,18 @@ const NotFound = () => {
         <p className="text-2xl text-gray-800 mb-2">{t('notFound.title')}</p>
         <p className="text-base text-gray-600 mb-8">{t('notFound.description')}</p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link to="/debates">
-            <Button size="lg" className="gap-2 w-full sm:w-auto">
+          <Button size="lg" className="gap-2 w-full sm:w-auto" asChild>
+            <Link to="/debates">
               <MessagesSquare className="h-5 w-5" />
               {t('notFound.goToDebates')}
-            </Button>
-          </Link>
-          <Link to="/auth">
-            <Button variant="outline" size="lg" className="gap-2 w-full sm:w-auto">
+            </Link>
+          </Button>
+          <Button variant="outline" size="lg" className="gap-2 w-full sm:w-auto" asChild>
+            <Link to="/auth">
               <LogIn className="h-5 w-5" />
               {t('notFound.signIn')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
         <Link
           to="/"

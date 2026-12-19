@@ -28,21 +28,22 @@ export const DesktopNavigation = ({ user, signOut, language, toggleLanguage }: D
         <>
           {navItems.map((item) => {
             const Icon = item.icon;
+            const active = isActive(item.path);
             return (
-              <Link key={item.path} to={item.path}>
-                <Button 
-                  variant={isActive(item.path) ? 'default' : 'ghost'} 
-                  size="default"
-                  className={`gap-3 text-lg font-semibold ${
-                    isActive(item.path) 
-                      ? 'bg-fw-accent text-white shadow-button' 
-                      : 'text-white hover:bg-fw-border/50'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
+              <Button
+                key={item.path}
+                asChild
+                variant={active ? 'default' : 'ghost'}
+                size="default"
+                className={`gap-3 text-lg font-semibold ${
+                  active ? 'bg-fw-accent text-white shadow-button' : 'text-white hover:bg-fw-border/50 hover:text-white'
+                }`}
+              >
+                <Link to={item.path} aria-current={active ? 'page' : undefined}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
                   {item.label}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             );
           })}
         </>
@@ -52,9 +53,9 @@ export const DesktopNavigation = ({ user, signOut, language, toggleLanguage }: D
         variant="ghost" 
         size="default"
         onClick={toggleLanguage}
-        className="gap-2 text-white hover:bg-fw-border/50 font-semibold"
+        className="gap-2 text-white hover:bg-fw-border/50 hover:text-white font-semibold"
       >
-        <Globe className="h-5 w-5" />
+        <Globe className="h-5 w-5" aria-hidden="true" />
         {language.toUpperCase()}
       </Button>
 

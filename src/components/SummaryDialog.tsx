@@ -102,7 +102,7 @@ export const SummaryDialog = ({ parentArgument, childArguments, disabled }: Summ
         </div>
         <div className="flex justify-end mt-4">
           <Button onClick={() => setIsOpen(false)}>
-            {text('Close', 'Schliessen')}
+            {text('Close', 'Schließen')}
           </Button>
         </div>
       </DialogContent>

@@ -6,11 +6,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Navigation } from "@/components/navigation/Navigation";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AuthProvider } from "@/hooks/useAuth";
 import { I18nProvider } from "@/utils/i18n";
 
 const MandatoryOnboarding = lazy(() => import("@/components/MandatoryOnboarding").then((module) => ({ default: module.MandatoryOnboarding })));
-const PostLoginRedirect = lazy(() => import("@/components/PostLoginRedirect").then((module) => ({ default: module.PostLoginRedirect })));
 
 const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
@@ -40,23 +40,24 @@ const App = () => (
           <Sonner />
           <BrowserRouter>
             <Navigation />
-            <Suspense fallback={<RouteLoading />}>
-              <PostLoginRedirect />
+            <Suspense fallback={null}>
               <MandatoryOnboarding />
             </Suspense>
             <main id="main-content" tabIndex={-1} className="outline-hidden">
-              <Suspense fallback={<RouteLoading />}>
-                <Routes>
-                  <Route path="/" element={<Index />} />
-                  <Route path="/auth" element={<Auth />} />
-                  <Route path="/debates" element={<Debates />} />
-                  <Route path="/debates/:id" element={<DebateDetail />} />
-                  <Route path="/leaderboard" element={<Leaderboard />} />
-                  <Route path="/analytics" element={<Analytics />} />
-                  <Route path="/admin" element={<Admin />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Suspense>
+              <RouteErrorBoundary>
+                <Suspense fallback={<RouteLoading />}>
+                  <Routes>
+                    <Route path="/" element={<Index />} />
+                    <Route path="/auth" element={<Auth />} />
+                    <Route path="/debates" element={<Debates />} />
+                    <Route path="/debates/:id" element={<DebateDetail />} />
+                    <Route path="/leaderboard" element={<Leaderboard />} />
+                    <Route path="/analytics" element={<Analytics />} />
+                    <Route path="/admin" element={<Admin />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </RouteErrorBoundary>
             </main>
           </BrowserRouter>
         </TooltipProvider>

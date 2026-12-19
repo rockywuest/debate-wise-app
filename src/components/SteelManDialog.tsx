@@ -93,7 +93,7 @@ export const SteelManDialog = ({ originalArgument, onSuccess }: SteelManDialogPr
             <Label htmlFor="reformulation">
               {text(
                 'To confirm that you understand the opposing position, reformulate the argument you want to refute in the strongest and fairest possible way:',
-                'Um sicherzustellen, dass du die Gegenposition verstehst, formuliere das Argument, das du widerlegst, bitte in der starksten und fairsten Weise neu:'
+                'Um sicherzustellen, dass du die Gegenposition verstehst, formuliere das Argument, das du widerlegst, bitte in der stärksten und fairsten Weise neu:'
               )}
             </Label>
             <Textarea
@@ -131,13 +131,13 @@ export const SteelManDialog = ({ originalArgument, onSuccess }: SteelManDialogPr
 
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={resetDialog}>
-              {text('Close', 'Schliessen')}
+              {text('Close', 'Schließen')}
             </Button>
             <Button 
               onClick={handleSubmit} 
               disabled={!reformulation.trim() || loading}
             >
-              {loading ? text('Evaluating...', 'Prufe...') : text('Get evaluation', 'Bewerten lassen')}
+              {loading ? text('Evaluating...', 'Prüfe...') : text('Get evaluation', 'Bewerten lassen')}
             </Button>
           </div>
         </div>

@@ -32,7 +32,7 @@ export const ReputationDisplay = ({
     if (score >= 50) return text('Experienced debater', 'Erfahrener Debattierer');
     if (score >= 20) return text('Active participant', 'Aktiver Teilnehmer');
     if (score >= 0) return text('Debater', 'Debattierender');
-    return text('Beginner', 'Anfanger');
+    return text('Beginner', 'Anfänger');
   };
 
   const sizeClasses = {

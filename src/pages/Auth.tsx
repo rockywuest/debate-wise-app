@@ -2,20 +2,24 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { AuthForm } from '@/components/auth/AuthForm';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from '@/utils/i18n';
 
 const Auth = () => {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
+  const from = (location.state as { from?: unknown } | null)?.from;
+  // Only same-app paths: never redirect to an absolute or protocol-relative URL.
+  const redirectTarget = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/debates';
 
   useEffect(() => {
     if (user && !loading) {
-      navigate('/');
+      navigate(redirectTarget, { replace: true });
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, navigate, redirectTarget]);
 
   if (loading) {
     return (

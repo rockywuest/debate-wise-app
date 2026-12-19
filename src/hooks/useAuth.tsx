@@ -75,7 +75,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         toast({
           title: getText('Sign-up successful', 'Registrierung erfolgreich'),
-          description: getText('Please check your email to confirm your account.', 'Bitte uberprufen Sie Ihre E-Mail zur Bestatigung.')
+          description: getText('Please check your email to confirm your account.', 'Bitte überprüfen Sie Ihre E-Mail zur Bestätigung.')
         });
       }
       
