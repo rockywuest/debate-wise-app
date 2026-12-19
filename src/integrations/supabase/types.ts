@@ -343,86 +343,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      check_rate_limit: {
-        Args: {
-          p_user_id: string
-          p_action_type: string
-          p_max_count?: number
-          p_window_minutes?: number
-        }
-        Returns: boolean
-      }
-      check_rate_limit_optimized: {
-        Args: {
-          p_user_id: string
-          p_action_type: string
-          p_max_count?: number
-          p_window_minutes?: number
-        }
-        Returns: boolean
-      }
-      cleanup_old_rate_limits: {
+      get_my_role: {
         Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      get_user_debate_arguments: {
-        Args: { p_user_id: string; p_debate_id: string }
-        Returns: number
-      }
-      get_user_recent_arguments: {
-        Args: { p_user_id: string; p_hours?: number }
-        Returns: number
-      }
-      get_user_role: {
-        Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
       }
-      has_role: {
-        Args: {
-          _user_id: string
-          _role: Database["public"]["Enums"]["app_role"]
-        }
-        Returns: boolean
-      }
-      log_security_event: {
-        Args: { event_type: string; user_id: string; details?: Json }
-        Returns: undefined
-      }
-      secure_rate_argument: {
+      rate_argument: {
         Args: {
           p_argument_id: string
           p_rating_type: string
-          p_user_id: string
         }
         Returns: Json
-      }
-      update_user_reputation: {
-        Args: {
-          target_user_id: string
-          points: number
-          reason: string
-          argument_id?: string
-          granted_by?: string
-        }
-        Returns: undefined
-      }
-      update_user_reputation_secure: {
-        Args: {
-          target_user_id: string
-          points: number
-          reason: string
-          argument_id?: string
-          granted_by?: string
-        }
-        Returns: undefined
-      }
-      validate_argument_creation: {
-        Args: {
-          p_user_id: string
-          p_debate_id: string
-          p_argument_text: string
-        }
-        Returns: boolean
       }
     }
     Enums: {
