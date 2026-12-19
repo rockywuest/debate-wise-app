@@ -12,7 +12,10 @@ import {
   isConcrete,
   isEvidencePresent as isPresent,
   isFallacyFree as isNoFallacy,
-  requestArgumentAnalysis
+  describeAnalysisFailure,
+  requestArgumentAnalysis,
+  toAnalysisFailure,
+  type AnalysisFailure
 } from '@/lib/argumentAnalysis';
 
 interface ArgumentQualityAnalysisProps {
@@ -23,7 +26,7 @@ interface ArgumentQualityAnalysisProps {
 export const ArgumentQualityAnalysis = ({ argumentId, argumentText }: ArgumentQualityAnalysisProps) => {
   const [analysis, setAnalysis] = useState<ArgumentAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<AnalysisFailure | null>(null);
   const [userFeedback, setUserFeedback] = useState<'helpful' | 'not_helpful' | null>(null);
   const text = useLocalizedText();
   const { language } = useTranslation();
@@ -41,7 +44,7 @@ export const ArgumentQualityAnalysis = ({ argumentId, argumentText }: ArgumentQu
 
   const analyzeArgument = async () => {
     setLoading(true);
-    setFailed(false);
+    setFailure(null);
     try {
       const result = await requestArgumentAnalysis({
         argumentText,
@@ -52,7 +55,7 @@ export const ArgumentQualityAnalysis = ({ argumentId, argumentText }: ArgumentQu
       setAnalysis(result);
       trackArgumentQuality(argumentId, calculateQualityScore(result));
     } catch (error) {
-      setFailed(true);
+      setFailure(toAnalysisFailure(error));
       if (import.meta.env.DEV) {
         console.error('Argument analysis failed:', error);
       }
@@ -110,10 +113,10 @@ export const ArgumentQualityAnalysis = ({ argumentId, argumentText }: ArgumentQu
         </Button>
       )}
 
-      {failed && !analysis && (
+      {failure && !analysis && (
         <p className="flex items-center gap-2 text-sm text-yellow-800" role="alert">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          {text('The AI analysis is unavailable right now. Please try again later.', 'Die KI-Analyse ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.')}
+          {describeAnalysisFailure(failure, text)}
         </p>
       )}
 

@@ -37,13 +37,40 @@ Use your preferred workflow:
 - Supabase CLI (`supabase db push`)
 - SQL editor in Supabase dashboard (apply migration files in order)
 
-Migration files are in `supabase/migrations`.
+Migration files are in `supabase/migrations`. The frontend relies on the
+RPCs and triggers they create (`rate_argument`, `get_my_role`,
+`consume_ai_quota`), so deploy migrations before or together with a new
+frontend build.
+
+For local development, `supabase db reset` also loads `supabase/seed.sql`
+(demo accounts that cannot sign in, debates, arguments and ratings). Never run
+the seed file against production.
+
+To test the migrations and row-level security policies without the Supabase
+stack, point the standard `PG*` variables at any PostgreSQL 16 server whose
+role may create databases and roles:
+
+```bash
+PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres npm run test:db
+```
 
 ## 5. Deploy Edge Functions (Optional, required for AI features)
 
-Deploy functions from `supabase/functions` and set required secrets:
+Deploy functions from `supabase/functions` (shared code lives in
+`supabase/functions/_shared`) and set these secrets:
 
-- `OPENAI_API_KEY`
+| Secret | Required | Purpose |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | yes | Key for the chat-completions API |
+| `ALLOWED_ORIGINS` | recommended | Comma-separated origins allowed to call the functions from a browser, e.g. `https://debate.example.org`. Unset allows any origin. |
+| `OPENAI_MODEL` | no | Model name, default `gpt-4o-mini` |
+| `OPENAI_BASE_URL` | no | Any OpenAI-compatible endpoint, default `https://api.openai.com/v1` |
+
+Every function requires a signed-in user and counts calls against a per-user
+hourly quota (`public.consume_ai_quota`: 60 analyses, 20 steel-man checks,
+10 summaries). Errors are returned as `{ "error": "<code>" }` with codes such
+as `unauthorized` (401), `invalid_request` (400), `rate_limited` (429) and
+`upstream_invalid_response` (502).
 
 Without edge functions, core discussion features still run, but AI analysis/validation features will be limited.
 

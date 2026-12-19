@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import type { ArgumentAnalysis } from '@/types/analysis';
 import type { SupportedLanguage } from '@/utils/i18n';
 
@@ -47,15 +48,46 @@ export const calculateQualityScore = (analysis: ArgumentAnalysis): number => {
   return Math.round(score);
 };
 
+export type AnalysisFailure = 'rate_limited' | 'unauthorized' | 'unavailable';
+
 export class ArgumentAnalysisError extends Error {
   readonly cause?: unknown;
+  readonly failure: AnalysisFailure;
 
-  constructor(message: string, cause?: unknown) {
+  constructor(message: string, failure: AnalysisFailure = 'unavailable', cause?: unknown) {
     super(message);
     this.name = 'ArgumentAnalysisError';
+    this.failure = failure;
     this.cause = cause;
   }
 }
+
+export const toAnalysisFailure = (error: unknown): AnalysisFailure =>
+  error instanceof ArgumentAnalysisError ? error.failure : 'unavailable';
+
+/** Edge functions answer errors with { error: code }; supabase-js exposes the Response as `context`. */
+const readFunctionFailure = async (error: unknown): Promise<AnalysisFailure> => {
+  if (!(error instanceof FunctionsHttpError) || !(error.context instanceof Response)) {
+    return 'unavailable';
+  }
+  if (error.context.status === 429) return 'rate_limited';
+  if (error.context.status === 401) return 'unauthorized';
+  return 'unavailable';
+};
+
+export const describeAnalysisFailure = (failure: AnalysisFailure, text: (en: string, de: string) => string): string => {
+  switch (failure) {
+    case 'rate_limited':
+      return text(
+        'You reached the hourly limit for AI analyses. Please try again later.',
+        'Sie haben das stündliche Limit für KI-Analysen erreicht. Bitte versuchen Sie es später erneut.'
+      );
+    case 'unauthorized':
+      return text('Please sign in to use the AI analysis.', 'Bitte melden Sie sich an, um die KI-Analyse zu nutzen.');
+    default:
+      return text('The AI analysis is unavailable right now.', 'Die KI-Analyse ist gerade nicht verfügbar.');
+  }
+};
 
 export type AnalysisRequest = {
   argumentText: string;
@@ -79,12 +111,12 @@ export const requestArgumentAnalysis = async ({
   });
 
   if (error) {
-    throw new ArgumentAnalysisError('Analysis request failed', error);
+    throw new ArgumentAnalysisError('Analysis request failed', await readFunctionFailure(error), error);
   }
 
   const analysis: unknown = isRecord(data) ? data.analysis : undefined;
   if (!isArgumentAnalysis(analysis)) {
-    throw new ArgumentAnalysisError('Analysis response has an unexpected shape');
+    throw new ArgumentAnalysisError('Analysis response has an unexpected shape', 'unavailable');
   }
 
   return analysis;

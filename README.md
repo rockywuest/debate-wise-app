@@ -100,7 +100,7 @@ Structured debate platform, AI argument analysis, civic discourse, critical thin
 
 ## Tech Stack
 
-- React 18 + TypeScript
+- React 19 + TypeScript
 - Vite
 - Tailwind CSS + shadcn/ui
 - React Router

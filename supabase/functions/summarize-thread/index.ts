@@ -1,68 +1,31 @@
+import { authenticate, consumeAiQuota } from '../_shared/auth.ts';
+import { readJsonBody, serveJson } from '../_shared/http.ts';
+import { asData, chatCompletion, DATA_HANDLING_RULE } from '../_shared/openai.ts';
+import { languageName, languageSchema, parseRequest, z } from '../_shared/validation.ts';
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+const argumentText = z.string().trim().min(1).max(2000);
 
-const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+const requestSchema = z.object({
+  parentArgument: argumentText,
+  childArguments: z.array(argumentText).min(1).max(20),
+  language: languageSchema,
+});
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+serveJson('summarize-thread', async (req) => {
+  const auth = await authenticate(req);
+  const { parentArgument, childArguments, language } = parseRequest(requestSchema, await readJsonBody(req, 65_536));
+  await consumeAiQuota(auth, 'summarize_thread');
 
-serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
+  const system = [
+    'You summarise debate threads neutrally and precisely, without taking sides.',
+    DATA_HANDLING_RULE,
+    '<parent> holds the main argument, each <reply> one response to it.',
+    'Identify the main points of agreement and disagreement and present them objectively in a short, structured summary.',
+    `Write the summary in ${languageName[language]}.`,
+  ].join('\n');
 
-  try {
-    const { parentArgument, childArguments } = await req.json();
+  const user = [asData('parent', parentArgument), ...childArguments.map((reply) => asData('reply', reply))].join('\n\n');
 
-    console.log('Summarizing thread:', { parentArgument, childArguments });
-
-    // Prepare the text for summarization
-    let textToSummarize = `Hauptargument: ${parentArgument}\n\nUntergeordnete Argumente:\n`;
-    childArguments.forEach((arg: string, index: number) => {
-      textToSummarize += `${index + 1}. ${arg}\n`;
-    });
-
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { 
-            role: 'system', 
-            content: 'Fasse die folgenden, gegensätzlichen Argumente neutral, präzise und ohne Wertung zusammen. Verwende eine klare, strukturierte Sprache auf Deutsch. Identifiziere die Hauptpunkte und präsentiere sie objektiv.' 
-          },
-          { role: 'user', content: textToSummarize }
-        ],
-        temperature: 0.3,
-        max_tokens: 500
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const summary = data.choices[0].message.content;
-
-    console.log('Generated summary:', summary);
-
-    return new Response(JSON.stringify({ summary }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  } catch (error) {
-    console.error('Error in summarize-thread function:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
+  const summary = await chatCompletion({ system, user, maxTokens: 500, temperature: 0.3 });
+  return { summary: summary.trim() };
 });

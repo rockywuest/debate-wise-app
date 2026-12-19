@@ -46,7 +46,7 @@ SELECT tst.expect_eq('blank username fallback', (SELECT username FROM profiles W
 SELECT tst.expect_eq('public functions executable by authenticated',
   (SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY 1) FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE') AND p.prorettype <> 'trigger'::regtype),
-  'get_my_role(), rate_argument(uuid,text)');
+  'consume_ai_quota(text), get_my_role(), rate_argument(uuid,text)');
 SELECT tst.expect_eq('public functions executable by anon',
   (SELECT coalesce(string_agg(p.oid::regprocedure::text, ', '), '') FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('anon', p.oid, 'EXECUTE') AND p.prorettype <> 'trigger'::regtype),
@@ -123,6 +123,14 @@ SET ROLE authenticated;
 SELECT tst.as_user('bbbbbbbb-0000-0000-0000-000000000002');
 SELECT tst.expect_eq('bob now rate limited', rate_argument((SELECT id FROM argumente WHERE benutzer_id = 'aaaaaaaa-0000-0000-0000-000000000001' AND argument_text = 'Follow-up argument 9'), 'concede_point')::jsonb ->> 'code', 'rate_limited');
 
+-- AI quota: 10 summaries per hour, counted per user and action
+SELECT tst.expect_eq('summary quota',
+  (SELECT string_agg(consume_ai_quota('summarize_thread')::text, ',') FROM generate_series(1, 11)),
+  'true,true,true,true,true,true,true,true,true,true,false');
+SELECT tst.expect_eq('other action has its own quota', consume_ai_quota('validate_steelman')::text, 'true');
+SELECT tst.expect_error($$SELECT consume_ai_quota('mine_bitcoin')$$, 'unknown_ai_action');
+SELECT tst.expect_error($$UPDATE rate_limits SET count = 0$$, 'permission denied');
+
 -- ===== Carol (admin)
 SELECT tst.as_user('cccccccc-0000-0000-0000-000000000003');
 SELECT tst.expect_eq('get_my_role carol', get_my_role()::text, 'admin');
@@ -138,6 +146,7 @@ SELECT tst.as_user(NULL);
 SELECT tst.expect_eq('anon reads debates', (SELECT (count(*) > 0)::text FROM debatten), 'true');
 SELECT tst.expect_error($$SELECT rate_argument('a0000000-0000-0000-0000-000000000001', 'insightful')$$, 'permission denied');
 SELECT tst.expect_error($$SELECT get_my_role()$$, 'permission denied');
+SELECT tst.expect_error($$SELECT consume_ai_quota('summarize_thread')$$, 'permission denied');
 SELECT tst.expect_error($$SELECT * FROM user_roles$$, 'permission denied');
 SELECT tst.expect_error($$INSERT INTO debatten (titel, erstellt_von) VALUES ('Anon debate', gen_random_uuid())$$, 'permission denied');
 RESET ROLE;

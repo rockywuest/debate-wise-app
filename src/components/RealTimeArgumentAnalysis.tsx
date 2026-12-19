@@ -12,7 +12,10 @@ import {
   isConcrete,
   isEvidencePresent as isPresent,
   isFallacyFree as isNoFallacy,
-  requestArgumentAnalysis
+  describeAnalysisFailure,
+  requestArgumentAnalysis,
+  toAnalysisFailure,
+  type AnalysisFailure
 } from '@/lib/argumentAnalysis';
 
 const AUTO_ANALYZE_DEBOUNCE_MS = 1500;
@@ -34,7 +37,7 @@ export const RealTimeArgumentAnalysis = ({
 }: RealTimeArgumentAnalysisProps) => {
   const [analysis, setAnalysis] = useState<ArgumentAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<AnalysisFailure | null>(null);
   const [qualityScore, setQualityScore] = useState<number>(0);
   const text = useLocalizedText();
   const { language } = useTranslation();
@@ -66,7 +69,7 @@ export const RealTimeArgumentAnalysis = ({
     const requestId = ++latestRequestRef.current;
     lastAnalyzedTextRef.current = trimmed;
     setLoading(true);
-    setFailed(false);
+    setFailure(null);
 
     try {
       const result = await requestArgumentAnalysis({
@@ -85,7 +88,7 @@ export const RealTimeArgumentAnalysis = ({
       if (requestId !== latestRequestRef.current) return;
       // Allow a manual retry of the same text after a failure.
       lastAnalyzedTextRef.current = null;
-      setFailed(true);
+      setFailure(toAnalysisFailure(error));
       if (import.meta.env.DEV) {
         console.error('Argument analysis failed:', error);
       }
@@ -159,13 +162,13 @@ export const RealTimeArgumentAnalysis = ({
   }
 
   if (!analysis) {
-    if (!failed) return null;
+    if (!failure) return null;
     return (
       <Card className="border-yellow-200 bg-yellow-50/40" role="alert">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-2 text-sm text-yellow-800">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            {text('The AI analysis is unavailable right now.', 'Die KI-Analyse ist gerade nicht verfügbar.')}
+            {describeAnalysisFailure(failure, text)}
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => void analyzeArgument()}>
             {text('Try again', 'Erneut versuchen')}

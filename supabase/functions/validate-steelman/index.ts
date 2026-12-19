@@ -1,64 +1,39 @@
+import { authenticate, consumeAiQuota } from '../_shared/auth.ts';
+import { readJsonBody, serveJson } from '../_shared/http.ts';
+import { asData, chatCompletion, DATA_HANDLING_RULE, parseModelJson } from '../_shared/openai.ts';
+import { languageName, languageSchema, parseRequest, z } from '../_shared/validation.ts';
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+const requestSchema = z.object({
+  originalArgument: z.string().trim().min(10).max(2000),
+  userReformulation: z.string().trim().min(10).max(2000),
+  language: languageSchema,
+});
 
-const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+const verdictSchema = z.object({
+  isFair: z.boolean(),
+  explanation: z.string().trim().min(1).max(800),
+});
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+serveJson('validate-steelman', async (req) => {
+  const auth = await authenticate(req);
+  const { originalArgument, userReformulation, language } = parseRequest(requestSchema, await readJsonBody(req));
+  await consumeAiQuota(auth, 'validate_steelman');
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
+  const system = [
+    'You judge steel-manning: whether a reformulation states an argument fairly and in its strongest form.',
+    DATA_HANDLING_RULE,
+    'Compare the argument in <original> with the reformulation in <reformulation>.',
+    'It is fair only if it keeps the original claim and its reasons without weakening, distorting or adding to them.',
+    `Respond with a single JSON object {"isFair": boolean, "explanation": string}; write the explanation as two sentences at most in ${languageName[language]}.`,
+  ].join('\n');
 
-  try {
-    const { originalArgument, userReformulation } = await req.json();
+  const content = await chatCompletion({
+    system,
+    user: `${asData('original', originalArgument)}\n\n${asData('reformulation', userReformulation)}`,
+    maxTokens: 250,
+    temperature: 0.2,
+    json: true,
+  });
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { 
-            role: 'system', 
-            content: 'Du bist ein Experte für faire Argumentation und Steel-Manning. Bewerte, ob eine Neuformulierung eines Arguments fair und stark ist. Antworte auf Deutsch.' 
-          },
-          { 
-            role: 'user', 
-            content: `Stellt der zweite Text eine faire und starke Interpretation des ersten Textes dar? Antworte mit Ja oder Nein und einer kurzen Begründung.
-
-Originalargument: "${originalArgument}"
-
-Neuformulierung: "${userReformulation}"` 
-          }
-        ],
-        temperature: 0.3,
-        max_tokens: 200
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const validation = data.choices[0].message.content;
-
-    return new Response(JSON.stringify({ validation }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  } catch (error) {
-    console.error('Error in validate-steelman function:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
+  return parseModelJson(verdictSchema, content);
 });

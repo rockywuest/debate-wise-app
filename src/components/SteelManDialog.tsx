@@ -8,7 +8,20 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, XCircle, Target } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useLocalizedText } from '@/utils/i18n';
+import { useLocalizedText, useTranslation } from '@/utils/i18n';
+
+type SteelManVerdict = {
+  isFair: boolean;
+  explanation: string;
+};
+
+const isSteelManVerdict = (value: unknown): value is SteelManVerdict =>
+  typeof value === 'object' &&
+  value !== null &&
+  'isFair' in value &&
+  typeof value.isFair === 'boolean' &&
+  'explanation' in value &&
+  typeof value.explanation === 'string';
 
 interface SteelManDialogProps {
   originalArgument: string;
@@ -18,37 +31,38 @@ interface SteelManDialogProps {
 export const SteelManDialog = ({ originalArgument, onSuccess }: SteelManDialogProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [reformulation, setReformulation] = useState('');
-  const [validation, setValidation] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<SteelManVerdict | null>(null);
+  const [requestFailed, setRequestFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const text = useLocalizedText();
+  const { language } = useTranslation();
 
   const handleSubmit = async () => {
     if (!reformulation.trim()) return;
 
+    setLoading(true);
+    setRequestFailed(false);
     try {
-      setLoading(true);
       const { data, error } = await supabase.functions.invoke('validate-steelman', {
-        body: { 
+        body: {
           originalArgument,
-          userReformulation: reformulation.trim()
+          userReformulation: reformulation.trim(),
+          language
         }
       });
 
       if (error) throw error;
-      setValidation(data.validation);
-      
-      // Call onSuccess if validation is positive
-      const normalizedValidation = typeof data.validation === 'string' ? data.validation.toLowerCase() : '';
-      const isPositive =
-        (normalizedValidation.includes('ja') || normalizedValidation.includes('yes')) &&
-        !normalizedValidation.includes('nein') &&
-        !normalizedValidation.includes('no');
+      if (!isSteelManVerdict(data)) throw new Error('Unexpected validate-steelman response');
 
-      if (isPositive) {
+      setVerdict(data);
+      if (data.isFair) {
         onSuccess?.();
       }
-    } catch (error) {
-      console.error('Error validating steel-man:', error);
+    } catch (error: unknown) {
+      setRequestFailed(true);
+      if (import.meta.env.DEV) {
+        console.error('Error validating steel-man:', error);
+      }
     } finally {
       setLoading(false);
     }
@@ -56,15 +70,12 @@ export const SteelManDialog = ({ originalArgument, onSuccess }: SteelManDialogPr
 
   const resetDialog = () => {
     setReformulation('');
-    setValidation(null);
+    setVerdict(null);
+    setRequestFailed(false);
     setIsOpen(false);
   };
 
-  const isPositiveValidation = validation && (
-    (validation.toLowerCase().includes('ja') || validation.toLowerCase().includes('yes')) &&
-    !validation.toLowerCase().includes('nein') &&
-    !validation.toLowerCase().includes('no')
-  );
+  const isPositiveValidation = verdict?.isFair === true;
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -106,7 +117,13 @@ export const SteelManDialog = ({ originalArgument, onSuccess }: SteelManDialogPr
             />
           </div>
 
-          {validation && (
+          {requestFailed && (
+            <p className="text-sm text-destructive" role="alert">
+              {text('The evaluation failed. Please try again later.', 'Die Bewertung ist fehlgeschlagen. Bitte versuchen Sie es später erneut.')}
+            </p>
+          )}
+
+          {verdict && (
             <Card className={`${isPositiveValidation ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
               <CardContent className="p-4">
                 <div className="flex items-start gap-2">
@@ -122,7 +139,7 @@ export const SteelManDialog = ({ originalArgument, onSuccess }: SteelManDialogPr
                     >
                       {text('AI evaluation', 'KI-Bewertung')}
                     </Badge>
-                    <p className="text-sm">{validation}</p>
+                    <p className="text-sm" aria-live="polite">{verdict.explanation}</p>
                   </div>
                 </div>
               </CardContent>

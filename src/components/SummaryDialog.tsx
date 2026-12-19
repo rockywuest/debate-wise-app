@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { FileText, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { useLocalizedText } from '@/utils/i18n';
+import { useLocalizedText, useTranslation } from '@/utils/i18n';
 
 interface SummaryDialogProps {
   parentArgument: string;
@@ -26,6 +26,7 @@ export const SummaryDialog = ({ parentArgument, childArguments, disabled }: Summ
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const text = useLocalizedText();
+  const { language } = useTranslation();
 
   const handleSummarize = async () => {
     if (childArguments.length === 0) {
@@ -42,7 +43,8 @@ export const SummaryDialog = ({ parentArgument, childArguments, disabled }: Summ
       const { data, error } = await supabase.functions.invoke('summarize-thread', {
         body: {
           parentArgument,
-          childArguments
+          childArguments,
+          language
         }
       });
 
@@ -50,10 +52,17 @@ export const SummaryDialog = ({ parentArgument, childArguments, disabled }: Summ
         throw error;
       }
 
-      setSummary(data.summary);
+      const summaryText: unknown = typeof data === 'object' && data !== null && 'summary' in data ? data.summary : undefined;
+      if (typeof summaryText !== 'string') {
+        throw new Error('Unexpected summarize-thread response');
+      }
+
+      setSummary(summaryText);
       setIsOpen(true);
     } catch (error: unknown) {
-      console.error('Error summarizing thread:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error summarizing thread:', error);
+      }
       toast({
         title: text('Summary failed', 'Fehler bei der Zusammenfassung'),
         description: text('The AI summary could not be created. Please try again.', 'Die KI-Zusammenfassung konnte nicht erstellt werden. Bitte versuchen Sie es erneut.'),
