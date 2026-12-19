@@ -64,9 +64,11 @@ test.describe('Core E2E flows', () => {
     await page.goto('/debates');
 
     await expect(page.getByRole('heading', { name: 'Intelligent Debates', level: 1 })).toBeVisible();
-    const signInButtons = page.getByRole('button', { name: 'Sign In' });
-    await expect(signInButtons).toHaveCount(2);
-    await expect(signInButtons.last()).toBeVisible();
+    // Navigation targets are links (styled as buttons), not buttons.
+    const signInLinks = page.getByRole('link', { name: 'Sign In' });
+    await expect(signInLinks).toHaveCount(2);
+    await expect(signInLinks.last()).toBeVisible();
+    await expect(signInLinks.last()).toHaveAttribute('href', '/auth');
   });
 
   test('language toggle updates from EN to DE in the navigation', async ({ page }) => {

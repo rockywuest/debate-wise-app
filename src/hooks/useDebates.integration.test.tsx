@@ -42,7 +42,9 @@ vi.mock('@/hooks/useAuth', () => ({
 }));
 
 vi.mock('@/utils/i18n', () => ({
-  useTranslation: mocks.useTranslation
+  useTranslation: mocks.useTranslation,
+  useLocalizedText: () => (en: string) => en,
+  getPreferredLanguage: () => 'en'
 }));
 
 describe('useDebates integration', () => {

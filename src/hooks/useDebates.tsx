@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { InputValidator } from '@/utils/inputValidation';
-import { useTranslation } from '@/utils/i18n';
+import { useLocalizedText } from '@/utils/i18n';
 
 export const MAX_DEBATE_DESCRIPTION_LENGTH = 2000;
 
@@ -41,9 +41,8 @@ const fetchDebates = async (): Promise<Debate[]> => {
 export const useDebates = () => {
   const { toast } = useToast();
   const { user } = useAuth();
-  const { language } = useTranslation();
   const queryClient = useQueryClient();
-  const text = (en: string, de: string) => (language === 'de' ? de : en);
+  const text = useLocalizedText();
 
   const debatesQuery = useQuery({
     queryKey: debatesQueryKey,
