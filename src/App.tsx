@@ -25,7 +25,9 @@ const queryClient = new QueryClient();
 
 const RouteLoading = () => (
   <div className="min-h-[30vh] flex items-center justify-center">
-    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+    <div role="status" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary">
+      <span className="sr-only">Loading…</span>
+    </div>
   </div>
 );
 
@@ -41,17 +43,21 @@ const App = () => (
             <Suspense fallback={<RouteLoading />}>
               <PostLoginRedirect />
               <MandatoryOnboarding />
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/auth" element={<Auth />} />
-                <Route path="/debates" element={<Debates />} />
-                <Route path="/debates/:id" element={<DebateDetail />} />
-                <Route path="/leaderboard" element={<Leaderboard />} />
-                <Route path="/analytics" element={<Analytics />} />
-                <Route path="/admin" element={<Admin />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
             </Suspense>
+            <main id="main-content" tabIndex={-1} className="outline-hidden">
+              <Suspense fallback={<RouteLoading />}>
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/auth" element={<Auth />} />
+                  <Route path="/debates" element={<Debates />} />
+                  <Route path="/debates/:id" element={<DebateDetail />} />
+                  <Route path="/leaderboard" element={<Leaderboard />} />
+                  <Route path="/analytics" element={<Analytics />} />
+                  <Route path="/admin" element={<Admin />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </main>
           </BrowserRouter>
         </TooltipProvider>
       </I18nProvider>
