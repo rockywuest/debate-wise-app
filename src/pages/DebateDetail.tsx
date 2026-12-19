@@ -123,7 +123,7 @@ const DebateDetail = () => {
     if (id) {
       getDebate();
       getArguments();
-      trackPageView(`debate_detail_${id}`);
+      trackPageView('debate_detail');
     }
   }, [id, getDebate, getArguments, trackPageView]);
 
