@@ -15,7 +15,7 @@ interface CreateArgumentFormProps {
   debateId: string;
   parentId?: string;
   buttonText?: string;
-  buttonVariant?: "default" | "outline-solid" | "ghost";
+  buttonVariant?: "default" | "outline" | "ghost";
 }
 
 export const CreateArgumentForm = ({ 
