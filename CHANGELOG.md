@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - i18n consistency check now works even when `rg` is unavailable
 
 ### Security
-- Pin nested `semver` v6 to patched `6.3.2` to remediate GHSA-rfgr-cjwv-66j6 (Scorecard `VulnerabilitiesID`)
+- Pin nested `semver` v6 to patched `6.3.2` for GHSA-rfgr-cjwv-66j6
+- Raise `minimatch` to `11.0.31` and `@isaacs/nonrecursive-glob-match` to `1.1.14` so osv-scanner reports no lockfile findings. Scorecard `VulnerabilitiesID` stays open until Scorecard re-runs on `main`.
 
 ### Removed
 - legacy, unreferenced router/pages stack (`AppContent`, `Landing`, `Imprint`, `Privacy`, old `Debate` aliases)

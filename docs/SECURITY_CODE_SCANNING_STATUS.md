@@ -4,23 +4,27 @@ Last updated: January 1, 2027
 
 ## Current open items from GitHub code scanning
 
-1. `CodeReviewID` (high)
-   - Status: **in progress** — branch protection now requires 1 approving review + last-push approval. Waiting for merged PRs with review pattern to satisfy Scorecard.
-   - Why open: Scorecard reports not enough merged changesets with review approvals in repository history (`Found 0/8 approved changesets`).
-   - What closes it: merge upcoming changes via pull requests with explicit approvals from another reviewer account.
+1. `VulnerabilitiesID` (high)
+   - Status: open until Scorecard re-runs on `main`
+   - Why open: the latest Scorecard upload on `main` still reports known lockfile vulnerabilities. This branch remediates the packages osv-scanner currently flags (`semver@6.3.1`, `minimatch@11.0.12`, `@isaacs/nonrecursive-glob-match@1.1.0`).
+   - What closes it: merge the lockfile remediation to `main`, then re-run Scorecard and confirm the alert is closed. Do not treat the alert as closed before that re-run.
+
+2. `CodeReviewID` (high)
+   - Status: open
+   - Why open: Scorecard measures approved merge history. The latest result is `Found 0/8 approved changesets`.
+   - What closes it: a second human reviewer must approve pull requests before merge, then Scorecard must re-run. See `docs/SOP_CODE_REVIEW_ALERT.md`.
    - SOP: `docs/SOP_CODE_REVIEW_ALERT.md`
    - Tracking issue: [#49](https://github.com/rockywuest/debate-wise-app/issues/49)
 
-2. `CIIBestPracticesID` (low)
+3. `CIIBestPracticesID` (low)
    - Status: open
    - Why open: no OpenSSF Best Practices badge project entry exists yet for this repository.
    - What closes it: register the project at [bestpractices.dev](https://www.bestpractices.dev/projects/new) and add the badge to `README.md`.
    - SOP: `docs/SOP_OPENSSF_BADGE_ALERT.md`
    - Tracking issue: [#48](https://github.com/rockywuest/debate-wise-app/issues/48)
 
-## Recently closed / remediating
+## Recently closed
 
-- `VulnerabilitiesID` (high): reopened after Scorecard detected [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) / CVE-2026-137201 in nested `semver@6.3.1` (`eslint-plugin-react-hooks` → `@babel/core`). Remediation: npm override pins the v6 line to patched `semver@6.3.2`. Alert closes after this lands on `main` and Scorecard re-runs.
 - `FuzzingID` (medium): closed after adding property-based fuzz tests in `src/utils/inputValidation.fuzz.test.ts`.
 - Removed unused `calendar.tsx` component and `react-day-picker`/`date-fns` dependencies (April 10, 2026).
 
